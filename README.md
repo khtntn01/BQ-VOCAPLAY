@@ -1,16 +1,16 @@
-# BQ VocaPlay v4.13.0 🚀
+# BQ VocaPlay v4.14.0 🚀
 
 Ứng dụng học **Từ vựng**, **Mẫu câu**, **Ngữ pháp**, **152 Động từ bất quy tắc**, **Trò chơi trí tuệ**, **Đấu trường 1vs1** (Internet / Wi-Fi Hotspot / Bluetooth / Bot AI) và **Giao tiếp AI (Gemini)** đa nền tảng (**Android**, **Windows**, **Web**).
 
 ---
 
-## 📥 Tải bản cập nhật mới nhất (v4.13.0)
+## 📥 Tải bản cập nhật mới nhất (v4.14.0)
 
 Truy cập trang **[GitHub Releases](https://github.com/khtntn01/BQ-VOCAPLAY/releases/latest)** để tải trực tiếp:
 
 | Nền tảng | File tải về | Ghi chú |
 | :--- | :--- | :--- |
-| **🤖 Android (v4.13.0)** | `BQ-VocaPlay-4.13.0.apk` | Bản APK `versionCode 4`, `versionName 4.13.0` — thêm **Thẻ học trên Màn hình khóa** *(ký debug — nếu máy đã cài bản cũ ký khác keystore, gỡ bản cũ 1 lần trước khi cài)*. |
+| **🤖 Android (v4.14.0)** | `BQ-VocaPlay-4.14.0.apk` | Bản APK `versionCode 5`, `versionName 4.14.0` — **Cập nhật thật trực tiếp từ GitHub Releases** *(tải & cài đè giữ nguyên dữ liệu nếu đã cài v4.12.0/v4.13.0)*. |
 | **💻 Windows (Cài đặt)** | `BQ-VocaPlay-Setup-4.12.0.exe` *(trong Release v4.12.0)* | Bộ cài đặt NSIS x64 tự động tạo shortcut Desktop & Start Menu. |
 | **💻 Windows (Portable)** | `BQ-VocaPlay-Portable-4.12.0.exe` *(trong Release v4.12.0)* | Chạy ngay không cần cài đặt. |
 | **🌐 Web (Offline/Online)** | `BQ-VocaPlay-Web-4.12.0.zip` *(trong Release v4.12.0)* | Mở `index.html` trực tiếp hoặc chạy trên GitHub Pages / host tĩnh (mã nguồn sẵn trong thư mục `docs/`). |
@@ -18,6 +18,12 @@ Truy cập trang **[GitHub Releases](https://github.com/khtntn01/BQ-VOCAPLAY/rel
 > **Mẹo dùng Web trực tuyến:** Trong mục **Settings → Pages** của repo, chọn branch `main` và thư mục `/docs` để kích hoạt địa chỉ Web chính thức tại `https://khtntn01.github.io/BQ-VOCAPLAY/`.
 
 ---
+
+## ✨ Tính năng mới trong phiên bản v4.14.0 (Android)
+
+- **🔄 Kiểm tra & tải cập nhật thật trực tiếp từ GitHub Releases:**
+  - Sửa lỗi bản cũ báo cứng `v2.5.0 là bản mới nhất`!
+  - Nay đọc đúng phiên bản thực tế (`BuildConfig.VERSION_NAME`, VD: `v4.14.0`), gọi trực tiếp `https://api.github.com/repos/khtntn01/BQ-VOCAPLAY/releases/latest`, hiển thị ghi chú phát hành thật, tải file `.apk` kèm thanh tiến độ (%) và tự mở trình cài đặt Android (`FileProvider` + `REQUEST_INSTALL_PACKAGES`). Có kèm nút mở trình duyệt dự phòng.
 
 ## ✨ Tính năng mới trong phiên bản v4.13.0 (Android)
 

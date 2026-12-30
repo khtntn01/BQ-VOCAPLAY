@@ -2290,10 +2290,9 @@ class WordViewModel(application: Application) : AndroidViewModel(application), T
         }
     }
 
-    // --- APP VERSION & UPDATE PERSISTENCE ---
+    // --- APP VERSION & UPDATE (Backed by real BuildConfig.VERSION_NAME) ---
     private val _appVersion = MutableStateFlow<String>(
-        getApplication<Application>().getSharedPreferences("app_prefs", Application.MODE_PRIVATE)
-            .getString("app_version", "v2.4.2") ?: "v2.4.2"
+        "v${com.example.BuildConfig.VERSION_NAME}"
     )
     val appVersion = _appVersion.asStateFlow()
 
@@ -2304,8 +2303,6 @@ class WordViewModel(application: Application) : AndroidViewModel(application), T
             .putString("app_version", newVersion)
             .apply()
         _appVersion.value = newVersion
-        // Reward some points/coins for updating!
-        awardXpAndCoins(100, 20)
     }
 
     // Excel CSV Import & Export Features

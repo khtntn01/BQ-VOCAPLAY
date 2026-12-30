@@ -6737,6 +6737,10 @@ fun SettingsScreen(wordViewModel: WordViewModel) {
     var isCheckingUpdate by remember { mutableStateOf(false) }
     var isDownloading by remember { mutableStateOf(false) }
     var downloadProgress by remember { mutableStateOf(0f) }
+    var downloadedSizeText by remember { mutableStateOf("") }
+    var latestReleaseInfo by remember { mutableStateOf<com.example.utils.GitHubReleaseInfo?>(null) }
+    var updateErrorMsg by remember { mutableStateOf<String?>(null) }
+    var downloadedApkFile by remember { mutableStateOf<java.io.File?>(null) }
     var showUpdateDialog by remember { mutableStateOf(false) }
 
     Column(
@@ -8001,18 +8005,33 @@ fun SettingsScreen(wordViewModel: WordViewModel) {
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column {
-                        Text("Phiên bản hiện tại", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Phiên bản hiện tại (cài trên máy)", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text(currentVersion, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.primary)
                     }
-                    
-                    Badge(
-                        containerColor = if (currentVersion == "v2.5.0") Color(0xFFE8F5E9) else MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.8f)
-                    ) {
+
+                    val rel = latestReleaseInfo
+                    val badgeColor = when {
+                        rel == null -> MaterialTheme.colorScheme.secondaryContainer
+                        rel.isNewerThanCurrent -> MaterialTheme.colorScheme.errorContainer
+                        else -> Color(0xFFE8F5E9)
+                    }
+                    val badgeText = when {
+                        rel == null -> "GitHub Releases"
+                        rel.isNewerThanCurrent -> "Có bản mới ${rel.tagName} 🆕"
+                        else -> "Mới nhất ✅"
+                    }
+                    val badgeTextColor = when {
+                        rel == null -> MaterialTheme.colorScheme.onSecondaryContainer
+                        rel.isNewerThanCurrent -> MaterialTheme.colorScheme.onErrorContainer
+                        else -> Color(0xFF2E7D32)
+                    }
+
+                    Badge(containerColor = badgeColor) {
                         Text(
-                            text = if (currentVersion == "v2.5.0") "Mới nhất ✅" else "Có bản cập nhật mới 🆕",
+                            text = badgeText,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                             style = MaterialTheme.typography.labelSmall,
-                            color = if (currentVersion == "v2.5.0") Color(0xFF2E7D32) else MaterialTheme.colorScheme.onErrorContainer,
+                            color = badgeTextColor,
                             fontWeight = FontWeight.Bold
                         )
                     }
@@ -8021,10 +8040,20 @@ fun SettingsScreen(wordViewModel: WordViewModel) {
                 Button(
                     onClick = {
                         isCheckingUpdate = true
+                        updateErrorMsg = null
+                        downloadedApkFile = null
                         scope.launch {
-                            kotlinx.coroutines.delay(1500) // Simulating checking updates from server
+                            val result = com.example.utils.AppUpdateHelper.checkLatestRelease(
+                                currentVersionName = com.example.BuildConfig.VERSION_NAME
+                            )
                             isCheckingUpdate = false
-                            showUpdateDialog = true
+                            result.onSuccess { info ->
+                                latestReleaseInfo = info
+                                showUpdateDialog = true
+                            }.onFailure { err ->
+                                updateErrorMsg = err.localizedMessage ?: "Không thể kết nối GitHub."
+                                showUpdateDialog = true
+                            }
                         }
                     },
                     modifier = Modifier
@@ -8043,11 +8072,19 @@ fun SettingsScreen(wordViewModel: WordViewModel) {
                                 color = MaterialTheme.colorScheme.onPrimary,
                                 strokeWidth = 2.dp
                             )
-                            Text("Đang kết nối server...", fontWeight = FontWeight.Bold)
+                            Text("Đang kiểm tra trên GitHub...", fontWeight = FontWeight.Bold)
                         }
                     } else {
                         Text("Kiểm tra cập nhật ngay 🔄", fontWeight = FontWeight.Bold)
                     }
+                }
+
+                OutlinedButton(
+                    onClick = { com.example.utils.AppUpdateHelper.openInBrowser(context) },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(8.dp)
+                ) {
+                    Text("🌐 Mở trang GitHub Releases", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                 }
             }
         }
@@ -8068,67 +8105,81 @@ fun SettingsScreen(wordViewModel: WordViewModel) {
     }
 
     if (showUpdateDialog) {
-        val latestVersion = "v2.5.0"
+        val info = latestReleaseInfo
+        val errMsg = updateErrorMsg
         Dialog(onDismissRequest = { if (!isDownloading) showUpdateDialog = false }) {
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(16.dp),
+                    .padding(12.dp),
                 shape = RoundedCornerShape(24.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
             ) {
                 Column(
-                    modifier = Modifier.padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Text(
-                        text = if (currentVersion == latestVersion) "✨ Bạn Đang Ở Bản Mới Nhất!" else "🎉 Có Phiên Bản Mới v2.5.0!",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Black,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    
-                    if (currentVersion != latestVersion) {
+                    if (errMsg != null || info == null) {
                         Text(
-                            text = "Bản phát hành: $latestVersion (Bản của bạn: $currentVersion)",
+                            text = "⚠️ Không thể kiểm tra cập nhật",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Black,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                        Text(
+                            text = errMsg ?: "Vui lòng kiểm tra kết nối Internet và thử lại.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            OutlinedButton(
+                                onClick = { showUpdateDialog = false },
+                                modifier = Modifier.weight(1f)
+                            ) { Text("Đóng") }
+                            Button(
+                                onClick = {
+                                    com.example.utils.AppUpdateHelper.openInBrowser(context)
+                                    showUpdateDialog = false
+                                },
+                                modifier = Modifier.weight(1.3f)
+                            ) { Text("Mở GitHub 🌐", fontWeight = FontWeight.Bold) }
+                        }
+                    } else if (info.isNewerThanCurrent) {
+                        Text(
+                            text = "🎉 Có Bản Cập Nhật Mới ${info.tagName}!",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Black,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Text(
+                            text = "Trên GitHub: ${info.tagName}${if (info.apkSizeBytes > 0L) " (${com.example.utils.AppUpdateHelper.formatMb(info.apkSizeBytes)})" else ""}\nĐang cài trên máy: $currentVersion",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        
                         HorizontalDivider()
-                        
-                        Text("🚀 Tính năng mới trong bản v2.5.0:", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
-                        
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf(
-                                "🔊 Nâng cấp giọng đọc AI chuẩn bản xứ cực kỳ sinh động.",
-                                "📝 Hệ thống phân tích học & sửa lỗi ngữ pháp thông minh cùng AI.",
-                                "📊 Bảng phân tích thống kê chi tiết tiến độ học cá nhân hóa.",
-                                "⚡ Tối ưu cơ sở dữ liệu giúp tốc độ ứng dụng nhanh hơn 40%."
-                            ).forEach { feature ->
-                                Row(
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    verticalAlignment = Alignment.Top
-                                ) {
-                                    Text("•", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                                    Text(
-                                        text = feature,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
+                        if (info.notes.isNotBlank()) {
+                            Text("🚀 Ghi chú phát hành:", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
+                            Text(
+                                text = info.notes.take(1200),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                lineHeight = 18.sp
+                            )
                         }
-                        
-                        Spacer(modifier = Modifier.height(4.dp))
-                        
+
                         if (isDownloading) {
                             Column(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 LinearProgressIndicator(
-                                    progress = downloadProgress,
+                                    progress = { downloadProgress },
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .height(8.dp)
@@ -8138,56 +8189,107 @@ fun SettingsScreen(wordViewModel: WordViewModel) {
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
-                                    Text("Đang tải gói cập nhật...", style = MaterialTheme.typography.labelSmall)
+                                    Text(
+                                        text = if (downloadedSizeText.isNotBlank()) "Đang tải: $downloadedSizeText" else "Đang tải APK từ GitHub...",
+                                        style = MaterialTheme.typography.labelSmall
+                                    )
                                     Text("${(downloadProgress * 100).toInt()}%", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                                 }
                             }
-                        } else {
-                            Row(
+                        } else if (downloadedApkFile != null) {
+                            Button(
+                                onClick = {
+                                    downloadedApkFile?.let { file ->
+                                        com.example.utils.AppUpdateHelper.openInstallApk(context, file)
+                                    }
+                                },
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.End,
-                                verticalAlignment = Alignment.CenterVertically
+                                shape = RoundedCornerShape(10.dp)
                             ) {
-                                TextButton(
-                                    onClick = { showUpdateDialog = false },
-                                    modifier = Modifier.testTag("cancel_update_button")
-                                ) {
-                                    Text("Hủy")
-                                }
-                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("📦 Mở trình cài đặt ${info.tagName}", fontWeight = FontWeight.Bold)
+                            }
+                            TextButton(
+                                onClick = { showUpdateDialog = false },
+                                modifier = Modifier.align(Alignment.End)
+                            ) { Text("Đóng") }
+                        } else {
+                            if (info.apkDownloadUrl != null) {
                                 Button(
                                     onClick = {
                                         isDownloading = true
                                         downloadProgress = 0f
+                                        downloadedSizeText = ""
                                         scope.launch {
-                                            // Simulate smooth download bar
-                                            for (i in 1..20) {
-                                                kotlinx.coroutines.delay(100)
-                                                downloadProgress = i / 20f
-                                            }
+                                            val dlRes = com.example.utils.AppUpdateHelper.downloadApk(
+                                                context = context,
+                                                downloadUrl = info.apkDownloadUrl,
+                                                fileName = info.apkFileName ?: "BQ-VocaPlay-${info.tagName}.apk",
+                                                expectedSizeBytes = info.apkSizeBytes,
+                                                onProgress = { frac, done, total ->
+                                                    downloadProgress = frac
+                                                    downloadedSizeText = if (total > 0L) {
+                                                        "${com.example.utils.AppUpdateHelper.formatMb(done)} / ${com.example.utils.AppUpdateHelper.formatMb(total)}"
+                                                    } else {
+                                                        com.example.utils.AppUpdateHelper.formatMb(done)
+                                                    }
+                                                }
+                                            )
                                             isDownloading = false
-                                            wordViewModel.performUpdateTo(latestVersion)
-                                            Toast.makeText(context, "Hệ thống đã cập nhật thành công lên bản v2.5.0! 🎉 Bạn được tặng +100 XP & +20 Coins!", Toast.LENGTH_LONG).show()
-                                            showUpdateDialog = false
+                                            dlRes.onSuccess { file ->
+                                                downloadedApkFile = file
+                                                com.example.utils.AppUpdateHelper.openInstallApk(context, file)
+                                            }.onFailure { dlErr ->
+                                                Toast.makeText(
+                                                    context,
+                                                    "Lỗi tải APK: ${dlErr.localizedMessage}. Bạn có thể tải trực tiếp qua trình duyệt!",
+                                                    Toast.LENGTH_LONG
+                                                ).show()
+                                            }
                                         }
                                     },
-                                    modifier = Modifier.testTag("update_now_button"),
-                                    shape = RoundedCornerShape(8.dp)
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("update_now_button"),
+                                    shape = RoundedCornerShape(10.dp)
                                 ) {
-                                    Text("Cập nhật ngay 🚀")
+                                    Text("🚀 Tải & Cài đặt ${info.tagName}", fontWeight = FontWeight.Bold)
                                 }
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                OutlinedButton(
+                                    onClick = { showUpdateDialog = false },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("cancel_update_button")
+                                ) { Text("Để sau") }
+                                OutlinedButton(
+                                    onClick = {
+                                        com.example.utils.AppUpdateHelper.openInBrowser(
+                                            context,
+                                            info.apkDownloadUrl ?: info.htmlUrl
+                                        )
+                                    },
+                                    modifier = Modifier.weight(1.3f)
+                                ) { Text("Tải bằng trình duyệt", fontSize = 12.sp) }
                             }
                         }
                     } else {
                         Text(
-                            text = "Hệ thống của bạn đang hoạt động trên phiên bản v2.5.0 mới nhất với đầy đủ các nâng cấp về bảo mật, trí tuệ nhân tạo Gemini và hiệu năng.",
+                            text = "✨ Bạn Đang Ở Bản Mới Nhất!",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Black,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Text(
+                            text = "Phiên bản trên máy: $currentVersion\nBản mới nhất trên GitHub: ${info.tagName}",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             lineHeight = 22.sp
                         )
-                        
                         HorizontalDivider()
-                        
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -8198,12 +8300,11 @@ fun SettingsScreen(wordViewModel: WordViewModel) {
                         ) {
                             Text("🛡️", fontSize = 24.sp)
                             Text(
-                                "Bạn đang nhận được sự bảo vệ và dịch vụ tối ưu tốt nhất từ máy chủ.",
+                                "Đã xác thực trực tiếp với GitHub Releases (khtntn01/BQ-VOCAPLAY).",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.primary
                             )
                         }
-                        
                         Button(
                             onClick = { showUpdateDialog = false },
                             modifier = Modifier.fillMaxWidth(),
