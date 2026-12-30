@@ -1,10 +1,13 @@
 package com.example.lockscreen
 
 import android.Manifest
+import android.app.NotificationManager
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.PowerManager
 import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -40,23 +43,37 @@ fun LockScreenSettingsCard(wordViewModel: WordViewModel) {
     val showWord by wordViewModel.lockScreenShowWord.collectAsStateWithLifecycle()
     val showSentence by wordViewModel.lockScreenShowSentence.collectAsStateWithLifecycle()
 
-    var hasOverlayPerm by remember {
-        mutableStateOf(Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(context))
-    }
-    var hasNotifPerm by remember {
-        mutableStateOf(
-            Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-        )
+    fun checkOverlay(): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(context)
+
+    fun checkNotif(): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+
+    fun checkFullScreen(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return true
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+        return nm?.canUseFullScreenIntent() ?: true
     }
 
-    // Re-check permissions whenever user returns from Android Settings
+    fun checkBatteryUnrestricted(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return true
+        val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
+        return pm?.isIgnoringBatteryOptimizations(context.packageName) ?: true
+    }
+
+    var hasOverlayPerm by remember { mutableStateOf(checkOverlay()) }
+    var hasNotifPerm by remember { mutableStateOf(checkNotif()) }
+    var hasFullScreenPerm by remember { mutableStateOf(checkFullScreen()) }
+    var hasBatteryUnrestricted by remember { mutableStateOf(checkBatteryUnrestricted()) }
+
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
-                hasOverlayPerm = Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(context)
-                hasNotifPerm = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-                    ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+                hasOverlayPerm = checkOverlay()
+                hasNotifPerm = checkNotif()
+                hasFullScreenPerm = checkFullScreen()
+                hasBatteryUnrestricted = checkBatteryUnrestricted()
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -100,7 +117,7 @@ fun LockScreenSettingsCard(wordViewModel: WordViewModel) {
                         Text("Hiển thị trên màn hình khóa", fontWeight = FontWeight.Black, style = MaterialTheme.typography.titleMedium)
                     }
                     Text(
-                        "Tự động hiện 1 từ vựng hoặc mẫu câu tiếng Anh ngay khi bật sáng màn hình trước khi bạn mở khóa điện thoại.",
+                        "Hiển thị đầy đủ từ vựng / mẫu câu (từ loại, chủ đề, trình độ, phiên âm, nghĩa, ví dụ, dịch nghĩa & nút đọc) ngay khi bật sáng màn hình trước khi mở khóa điện thoại.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -116,7 +133,7 @@ fun LockScreenSettingsCard(wordViewModel: WordViewModel) {
                             }
                             Toast.makeText(
                                 context,
-                                "🔒 Đã bật hiển thị trên màn hình khóa! Hãy cấp quyền bên dưới để hoạt động ổn định.",
+                                "🔒 Đã bật hiển thị trên màn hình khóa! Hãy cấp đầy đủ các quyền bên dưới để tự hiện ngay khi sáng màn hình.",
                                 Toast.LENGTH_LONG
                             ).show()
                         } else {
@@ -133,101 +150,89 @@ fun LockScreenSettingsCard(wordViewModel: WordViewModel) {
                 // Permission Checklist
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        "Quyền cần cấp để tự hiện khi bật màn hình:",
+                        "Quyền cần cấp để tự hiện ngay khi bật sáng màn hình:",
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold
                     )
 
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(
-                                    if (hasOverlayPerm) Color(0xFF2E7D32).copy(alpha = 0.12f)
-                                    else MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.4f)
-                                )
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                                Text(
-                                    text = if (hasOverlayPerm) "✅ Hiển thị trên ứng dụng khác" else "⚠️ Hiển thị trên ứng dụng khác",
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 12.5.sp
-                                )
-                                Text(
-                                    text = "Cho phép hiện thẻ học ngay trước màn hình khóa",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            if (!hasOverlayPerm) {
-                                Button(
-                                    onClick = {
-                                        try {
-                                            val i = Intent(
-                                                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                                                Uri.parse("package:${context.packageName}")
-                                            )
-                                            context.startActivity(i)
-                                        } catch (_: Exception) {
-                                            Toast.makeText(context, "Hãy mở Cài đặt → Ứng dụng → BQ VocaPlay → Hiển thị trên ứng dụng khác", Toast.LENGTH_LONG).show()
-                                        }
-                                    },
-                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                                    shape = RoundedCornerShape(8.dp)
-                                ) {
-                                    Text("Cấp quyền", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        PermissionStatusRow(
+                            granted = hasOverlayPerm,
+                            title = "Hiển thị trên ứng dụng khác",
+                            desc = "Bắt buộc để mở thẻ học trực tiếp trước khi mở khóa",
+                            buttonLabel = "Cấp quyền",
+                            onClick = {
+                                try {
+                                    context.startActivity(
+                                        Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}"))
+                                    )
+                                } catch (_: Exception) {
+                                    Toast.makeText(context, "Mở Cài đặt → Ứng dụng → BQ VocaPlay → Hiển thị trên ứng dụng khác", Toast.LENGTH_LONG).show()
                                 }
                             }
-                        }
+                        )
+                    }
+
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                        PermissionStatusRow(
+                            granted = hasFullScreenPerm,
+                            title = "Hiển thị toàn màn hình (Android 14+)",
+                            desc = "Giúp hiện ngay khi chưa mở khóa trên Android 14 / 15",
+                            buttonLabel = "Mở quyền",
+                            onClick = {
+                                try {
+                                    context.startActivity(
+                                        Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:${context.packageName}"))
+                                    )
+                                } catch (_: Exception) {
+                                    Toast.makeText(context, "Mở Cài đặt → Ứng dụng → Quyền truy cập đặc biệt → Thông báo toàn màn hình", Toast.LENGTH_LONG).show()
+                                }
+                            }
+                        )
                     }
 
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(
-                                    if (hasNotifPerm) Color(0xFF2E7D32).copy(alpha = 0.12f)
-                                    else MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.4f)
-                                )
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                                Text(
-                                    text = if (hasNotifPerm) "✅ Quyền Thông báo" else "⚠️ Quyền Thông báo",
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 12.5.sp
-                                )
-                                Text(
-                                    text = "Dùng cho dịch vụ chạy nền & thông báo trên màn hình khóa",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            if (!hasNotifPerm) {
-                                Button(
-                                    onClick = { notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) },
-                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                                    shape = RoundedCornerShape(8.dp)
-                                ) {
-                                    Text("Cho phép", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        PermissionStatusRow(
+                            granted = hasNotifPerm,
+                            title = "Quyền Thông báo",
+                            desc = "Dùng cho dịch vụ chạy nền & thông báo trên màn hình khóa",
+                            buttonLabel = "Cho phép",
+                            onClick = { notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }
+                        )
+                    }
+
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                        PermissionStatusRow(
+                            granted = hasBatteryUnrestricted,
+                            title = "Không giới hạn pin (chạy nền)",
+                            desc = "Tránh hệ thống tự tắt thẻ học màn hình khóa khi máy nghỉ lâu",
+                            buttonLabel = "Bỏ giới hạn",
+                            onClick = {
+                                try {
+                                    context.startActivity(
+                                        Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${context.packageName}"))
+                                    )
+                                } catch (_: Exception) {
+                                    try {
+                                        context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                                    } catch (_: Exception) {}
                                 }
                             }
-                        }
+                        )
                     }
+
+                    Text(
+                        "💡 Với máy Xiaomi / Oppo / Vivo / Samsung: vào Cài đặt ứng dụng → BQ VocaPlay → bật thêm 'Tự khởi chạy' và 'Hiển thị trên màn hình khóa' nếu chưa thấy tự bật.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
 
                 HorizontalDivider()
 
                 // Content mode selection
                 Text(
-                    "Nội dung hiển thị trên màn hình khóa:",
+                    "Nội dung mặc định hiển thị trên màn hình khóa:",
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Bold
                 )
@@ -264,7 +269,6 @@ fun LockScreenSettingsCard(wordViewModel: WordViewModel) {
                     )
                 }
 
-                // Individual toggles
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -276,7 +280,7 @@ fun LockScreenSettingsCard(wordViewModel: WordViewModel) {
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text("📚 Từ vựng trên màn hình khóa", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
-                        Text("Hiển thị 1 từ vựng + phiên âm + nghĩa + đọc âm thanh", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Đầy đủ: từ, từ loại, chủ đề, trình độ, IPA, nghĩa, ví dụ & âm thanh", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Switch(
                         checked = showWord,
@@ -299,7 +303,7 @@ fun LockScreenSettingsCard(wordViewModel: WordViewModel) {
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text("💬 Mẫu câu trên màn hình khóa", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
-                        Text("Hiển thị 1 mẫu câu + phiên âm + nghĩa + đọc âm thanh", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Đầy đủ: cấu trúc, chủ đề, trình độ, IPA, nghĩa, ví dụ & âm thanh", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Switch(
                         checked = showSentence,
@@ -331,6 +335,9 @@ fun LockScreenSettingsCard(wordViewModel: WordViewModel) {
                                     putExtra("word_pos", w.partOfSpeech)
                                     putExtra("word_example", w.example)
                                     putExtra("word_translation", w.translation)
+                                    putExtra("word_topic", w.topic)
+                                    putExtra("word_level", w.level)
+                                    putExtra("word_status", w.learnedStatus)
                                 }
                                 if (s != null) {
                                     putExtra("sent_structure", s.structure)
@@ -339,6 +346,8 @@ fun LockScreenSettingsCard(wordViewModel: WordViewModel) {
                                     putExtra("sent_meaning", s.meaning)
                                     putExtra("sent_example", s.example)
                                     putExtra("sent_translation", s.exampleTranslation)
+                                    putExtra("sent_topic", s.topic)
+                                    putExtra("sent_level", s.level)
                                 }
                             }
                             context.startActivity(previewIntent)
@@ -349,6 +358,50 @@ fun LockScreenSettingsCard(wordViewModel: WordViewModel) {
                         Text("👁️ Xem thử màn hình khóa ngay", fontWeight = FontWeight.Bold, fontSize = 13.sp)
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PermissionStatusRow(
+    granted: Boolean,
+    title: String,
+    desc: String,
+    buttonLabel: String,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .background(
+                if (granted) Color(0xFF2E7D32).copy(alpha = 0.12f)
+                else MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.4f)
+            )
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+            Text(
+                text = if (granted) "✅ $title" else "⚠️ $title",
+                fontWeight = FontWeight.Bold,
+                fontSize = 12.5.sp
+            )
+            Text(
+                text = desc,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        if (!granted) {
+            Button(
+                onClick = onClick,
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                shape = RoundedCornerShape(8.dp)
+            ) {
+                Text(buttonLabel, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             }
         }
     }

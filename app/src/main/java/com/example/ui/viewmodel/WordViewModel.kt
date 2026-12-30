@@ -271,7 +271,7 @@ class WordViewModel(application: Application) : AndroidViewModel(application), T
     private fun cacheWordsForQuickDisplay(words: List<Word>) {
         try {
             val arr = JSONArray()
-            words.take(120).forEach { w ->
+            words.forEach { w ->
                 arr.put(
                     JSONObject().apply {
                         put("word", w.word)
@@ -280,6 +280,10 @@ class WordViewModel(application: Application) : AndroidViewModel(application), T
                         put("partOfSpeech", w.displayPartOfSpeech)
                         put("example", w.example)
                         put("translation", w.translation)
+                        put("topic", w.topic)
+                        put("level", w.level)
+                        put("learnedStatus", w.learnedStatus)
+                        put("isFavorite", w.isFavorite)
                     }
                 )
             }
@@ -292,7 +296,7 @@ class WordViewModel(application: Application) : AndroidViewModel(application), T
     private fun cacheSentencesForQuickDisplay(sentences: List<SentencePattern>) {
         try {
             val arr = JSONArray()
-            sentences.take(120).forEach { s ->
+            sentences.forEach { s ->
                 arr.put(
                     JSONObject().apply {
                         put("structure", s.structure)
@@ -301,6 +305,9 @@ class WordViewModel(application: Application) : AndroidViewModel(application), T
                         put("meaning", s.meaning)
                         put("example", s.example)
                         put("exampleTranslation", s.exampleTranslation)
+                        put("topic", s.topic)
+                        put("level", s.level)
+                        put("isFavorite", s.isFavorite)
                     }
                 )
             }

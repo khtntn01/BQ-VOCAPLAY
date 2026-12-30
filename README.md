@@ -1,16 +1,16 @@
-# BQ VocaPlay v4.14.0 🚀
+# BQ VocaPlay v4.15.0 🚀
 
 Ứng dụng học **Từ vựng**, **Mẫu câu**, **Ngữ pháp**, **152 Động từ bất quy tắc**, **Trò chơi trí tuệ**, **Đấu trường 1vs1** (Internet / Wi-Fi Hotspot / Bluetooth / Bot AI) và **Giao tiếp AI (Gemini)** đa nền tảng (**Android**, **Windows**, **Web**).
 
 ---
 
-## 📥 Tải bản cập nhật mới nhất (v4.14.0)
+## 📥 Tải bản cập nhật mới nhất (v4.15.0)
 
 Truy cập trang **[GitHub Releases](https://github.com/khtntn01/BQ-VOCAPLAY/releases/latest)** để tải trực tiếp:
 
 | Nền tảng | File tải về | Ghi chú |
 | :--- | :--- | :--- |
-| **🤖 Android (v4.14.0)** | `BQ-VocaPlay-4.14.0.apk` | Bản APK `versionCode 5`, `versionName 4.14.0` — **Cập nhật thật trực tiếp từ GitHub Releases** *(tải & cài đè giữ nguyên dữ liệu nếu đã cài v4.12.0/v4.13.0)*. |
+| **🤖 Android (v4.15.0)** | `BQ-VocaPlay-4.15.0.apk` | Bản APK `versionCode 6`, `versionName 4.15.0` — **Màn hình khóa đầy đủ nội dung & hiện tức thì** *(từ bản v4.14.0 có thể bấm Cập nhật ngay trong ứng dụng!)*. |
 | **💻 Windows (Cài đặt)** | `BQ-VocaPlay-Setup-4.12.0.exe` *(trong Release v4.12.0)* | Bộ cài đặt NSIS x64 tự động tạo shortcut Desktop & Start Menu. |
 | **💻 Windows (Portable)** | `BQ-VocaPlay-Portable-4.12.0.exe` *(trong Release v4.12.0)* | Chạy ngay không cần cài đặt. |
 | **🌐 Web (Offline/Online)** | `BQ-VocaPlay-Web-4.12.0.zip` *(trong Release v4.12.0)* | Mở `index.html` trực tiếp hoặc chạy trên GitHub Pages / host tĩnh (mã nguồn sẵn trong thư mục `docs/`). |
@@ -18,6 +18,15 @@ Truy cập trang **[GitHub Releases](https://github.com/khtntn01/BQ-VOCAPLAY/rel
 > **Mẹo dùng Web trực tuyến:** Trong mục **Settings → Pages** của repo, chọn branch `main` và thư mục `/docs` để kích hoạt địa chỉ Web chính thức tại `https://khtntn01.github.io/BQ-VOCAPLAY/`.
 
 ---
+
+## ✨ Tính năng mới trong phiên bản v4.15.0 (Android)
+
+- **🔒 Nâng cấp toàn diện Thẻ học trên Màn hình khóa (đầy đủ 100% thông tin & hiện tức thì):**
+  - Đọc trực tiếp toàn bộ kho **Từ vựng** & **Mẫu câu** từ cơ sở dữ liệu Room (không giới hạn 120 mục).
+  - Hiển thị đầy đủ: **Từ/Cấu trúc, Từ loại, Chủ đề, Trình độ, Trạng thái học, Phiên âm IPA, Nghĩa tiếng Việt, Câu ví dụ, Dịch ví dụ**, bộ đếm (`1/10`, `1/30`).
+  - 3 nút nghe riêng: **`🔊 Đọc từ/câu`**, **`🐢 Chậm 0.7x`**, **`▶️ Ví dụ`** + thanh duyệt **`⬅️ Trước / 🔄 Đổi khác / Tiếp ➡️`** và nút chuyển nhanh **`✨ Cả 2 / 📚 Từ / 💬 Câu`** ngay trên màn hình khóa.
+  - Chuẩn bị sẵn thẻ ngay khi tắt màn hình (`ACTION_SCREEN_OFF`) kết hợp lắng nghe `ACTION_SCREEN_ON` giúp thẻ học hiện tức thì ngay khi bật sáng màn hình trước khi mở khóa!
+  - Bổ sung hướng dẫn & nút cấp nhanh **Quyền Toàn màn hình (Android 14+)** và **Không giới hạn pin** trong **Cài đặt → Hiển thị trên màn hình khóa**.
 
 ## ✨ Tính năng mới trong phiên bản v4.14.0 (Android)
 

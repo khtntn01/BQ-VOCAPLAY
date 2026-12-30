@@ -12,14 +12,24 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
+import android.os.PowerManager
 import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.example.MainActivity
 import com.example.R
+import com.example.data.AppDatabase
 import com.example.data.InitialSentencePatterns
 import com.example.utils.ReminderAlertManager
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.launch
 import org.json.JSONArray
 import kotlin.random.Random
 
@@ -29,7 +39,11 @@ data class LockScreenWordItem(
     val meaning: String,
     val partOfSpeech: String = "",
     val example: String = "",
-    val translation: String = ""
+    val translation: String = "",
+    val topic: String = "",
+    val level: String = "",
+    val learnedStatus: String = "NEW",
+    val isFavorite: Boolean = false
 )
 
 data class LockScreenSentenceItem(
@@ -38,7 +52,10 @@ data class LockScreenSentenceItem(
     val pronunciation: String,
     val meaning: String,
     val example: String = "",
-    val exampleTranslation: String = ""
+    val exampleTranslation: String = "",
+    val topic: String = "",
+    val level: String = "",
+    val isFavorite: Boolean = false
 )
 
 object LockScreenPrefs {
@@ -62,6 +79,51 @@ object LockScreenPrefs {
             .getBoolean(KEY_SHOW_SENTENCE, true)
     }
 
+    suspend fun loadAllWordsFromDbOrCache(context: Context): List<LockScreenWordItem> {
+        try {
+            val dbWords = AppDatabase.getDatabase(context).wordDao().getAllWords().firstOrNull()
+            if (!dbWords.isNullOrEmpty()) {
+                return dbWords.map { w ->
+                    LockScreenWordItem(
+                        word = w.word,
+                        pronunciation = w.pronunciation,
+                        meaning = w.meaning,
+                        partOfSpeech = w.displayPartOfSpeech,
+                        example = w.example,
+                        translation = w.translation,
+                        topic = w.topic,
+                        level = w.level,
+                        learnedStatus = w.learnedStatus,
+                        isFavorite = w.isFavorite
+                    )
+                }
+            }
+        } catch (_: Exception) {}
+        return loadAllWords(context)
+    }
+
+    suspend fun loadAllSentencesFromDbOrCache(context: Context): List<LockScreenSentenceItem> {
+        try {
+            val dbSents = AppDatabase.getDatabase(context).sentencePatternDao().getAllSentencePatterns().firstOrNull()
+            if (!dbSents.isNullOrEmpty()) {
+                return dbSents.map { s ->
+                    LockScreenSentenceItem(
+                        structure = s.structure,
+                        spokenText = s.example.ifBlank { s.spokenStructure },
+                        pronunciation = s.pronunciation,
+                        meaning = s.meaning,
+                        example = s.example,
+                        exampleTranslation = s.exampleTranslation,
+                        topic = s.topic,
+                        level = s.level,
+                        isFavorite = s.isFavorite
+                    )
+                }
+            }
+        } catch (_: Exception) {}
+        return loadAllSentences(context)
+    }
+
     fun loadAllWords(context: Context): List<LockScreenWordItem> {
         val list = mutableListOf<LockScreenWordItem>()
         try {
@@ -81,7 +143,11 @@ object LockScreenPrefs {
                                 meaning = m,
                                 partOfSpeech = obj.optString("partOfSpeech"),
                                 example = obj.optString("example"),
-                                translation = obj.optString("translation")
+                                translation = obj.optString("translation"),
+                                topic = obj.optString("topic"),
+                                level = obj.optString("level"),
+                                learnedStatus = obj.optString("learnedStatus", "NEW"),
+                                isFavorite = obj.optBoolean("isFavorite", false)
                             )
                         )
                     }
@@ -98,7 +164,9 @@ object LockScreenPrefs {
                         meaning = "sự tình cờ may mắn",
                         partOfSpeech = "(n) Danh từ",
                         example = "Finding her old diary was a happy serendipity.",
-                        translation = "Tìm lại cuốn nhật ký cũ của cô ấy là một sự tình cờ may mắn."
+                        translation = "Tìm lại cuốn nhật ký cũ của cô ấy là một sự tình cờ may mắn.",
+                        topic = "Daily Conversation",
+                        level = "Advanced"
                     ),
                     LockScreenWordItem(
                         word = "explore",
@@ -106,7 +174,9 @@ object LockScreenPrefs {
                         meaning = "khám phá, thám hiểm",
                         partOfSpeech = "(v) Động từ",
                         example = "We decided to explore the ancient forest.",
-                        translation = "Chúng tôi quyết định thám hiểm khu rừng cổ kính."
+                        translation = "Chúng tôi quyết định thám hiểm khu rừng cổ kính.",
+                        topic = "Travel",
+                        level = "Intermediate"
                     ),
                     LockScreenWordItem(
                         word = "innovative",
@@ -114,7 +184,9 @@ object LockScreenPrefs {
                         meaning = "sáng tạo, đổi mới",
                         partOfSpeech = "(adj) Tính từ",
                         example = "The company is known for its innovative designs.",
-                        translation = "Công ty nổi tiếng với các thiết kế đổi mới sáng tạo."
+                        translation = "Công ty nổi tiếng với các thiết kế đổi mới sáng tạo.",
+                        topic = "Business",
+                        level = "Advanced"
                     )
                 )
             )
@@ -141,7 +213,10 @@ object LockScreenPrefs {
                                 pronunciation = obj.optString("pronunciation"),
                                 meaning = m,
                                 example = obj.optString("example"),
-                                exampleTranslation = obj.optString("exampleTranslation")
+                                exampleTranslation = obj.optString("exampleTranslation"),
+                                topic = obj.optString("topic"),
+                                level = obj.optString("level"),
+                                isFavorite = obj.optBoolean("isFavorite", false)
                             )
                         )
                     }
@@ -158,7 +233,10 @@ object LockScreenPrefs {
                         pronunciation = s.pronunciation,
                         meaning = s.meaning,
                         example = s.example,
-                        exampleTranslation = s.exampleTranslation
+                        exampleTranslation = s.exampleTranslation,
+                        topic = s.topic,
+                        level = s.level,
+                        isFavorite = s.isFavorite
                     )
                 )
             }
@@ -173,12 +251,24 @@ object LockScreenPrefs {
         val sent = if (wantSent) loadAllSentences(context).randomOrNull() else null
         return Pair(word, sent)
     }
+
+    fun statusLabel(status: String): String {
+        return when (status.uppercase()) {
+            "MASTERED" -> "Đã thuộc ✅"
+            "REVIEW" -> "Cần ôn 🔁"
+            "LEARNING" -> "Đang học 📖"
+            else -> "Từ mới ✨"
+        }
+    }
 }
 
 class LockScreenService : Service() {
 
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val mainHandler = Handler(Looper.getMainLooper())
     private var screenReceiver: BroadcastReceiver? = null
     private var lastTriggerTimeMs: Long = 0L
+    private var pendingScreenOffRunnable: Runnable? = null
 
     companion object {
         private const val SERVICE_CHANNEL_ID = "lock_screen_service_channel"
@@ -237,10 +327,13 @@ class LockScreenService : Service() {
     }
 
     override fun onDestroy() {
+        pendingScreenOffRunnable?.let { mainHandler.removeCallbacks(it) }
+        pendingScreenOffRunnable = null
         try {
             screenReceiver?.let { unregisterReceiver(it) }
         } catch (_: Exception) {}
         screenReceiver = null
+        serviceScope.cancel()
         super.onDestroy()
     }
 
@@ -265,7 +358,7 @@ class LockScreenService : Service() {
                 "Thẻ Từ vựng / Mẫu câu trên màn hình khóa",
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
-                description = "Hiển thị nhanh từ vựng hoặc mẫu câu tiếng Anh trước khi mở khóa điện thoại"
+                description = "Hiển thị đầy đủ từ vựng hoặc mẫu câu tiếng Anh trước khi mở khóa điện thoại"
                 lockscreenVisibility = Notification.VISIBILITY_PUBLIC
                 setSound(null, null)
                 enableVibration(false)
@@ -295,7 +388,7 @@ class LockScreenService : Service() {
         val notif = NotificationCompat.Builder(this, SERVICE_CHANNEL_ID)
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentTitle("BQ VocaPlay • Màn hình khóa đang bật")
-            .setContentText("Sẵn sàng hiển thị: $modeText khi bật sáng màn hình")
+            .setContentText("Sẵn sàng hiển thị đầy đủ: $modeText ngay khi sáng màn hình")
             .setOngoing(true)
             .setPriority(NotificationCompat.PRIORITY_MIN)
             .setVisibility(NotificationCompat.VISIBILITY_SECRET)
@@ -317,16 +410,18 @@ class LockScreenService : Service() {
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
                 when (intent.action) {
+                    Intent.ACTION_SCREEN_OFF -> onScreenTurnedOff(context)
                     Intent.ACTION_SCREEN_ON -> onScreenTurnedOn(context)
                 }
             }
         }
         val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_OFF)
             addAction(Intent.ACTION_SCREEN_ON)
         }
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
+                registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED)
             } else {
                 registerReceiver(receiver, filter)
             }
@@ -336,56 +431,104 @@ class LockScreenService : Service() {
         }
     }
 
-    private fun onScreenTurnedOn(context: Context) {
+    private fun onScreenTurnedOff(context: Context) {
         if (!LockScreenPrefs.isEnabled(context)) return
         if (!LockScreenPrefs.showWord(context) && !LockScreenPrefs.showSentence(context)) return
 
-        val now = System.currentTimeMillis()
-        if (now - lastTriggerTimeMs < 1500L) return
-        lastTriggerTimeMs = now
-
-        val km = context.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
-        val isLocked = km?.isKeyguardLocked ?: true
-        if (!isLocked) return
-
-        val (word, sentence) = LockScreenPrefs.pickRandomPair(context)
-        if (word == null && sentence == null) return
-
-        val lockIntent = Intent(context, LockScreenWordActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or
-                Intent.FLAG_ACTIVITY_SINGLE_TOP or
-                Intent.FLAG_ACTIVITY_CLEAR_TOP or
-                Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS
-            putExtra("from_screen_on", true)
-            putExtra("random_seed", Random.nextInt(1, 100000))
-            if (word != null) {
-                putExtra("word_text", word.word)
-                putExtra("word_ipa", word.pronunciation)
-                putExtra("word_meaning", word.meaning)
-                putExtra("word_pos", word.partOfSpeech)
-                putExtra("word_example", word.example)
-                putExtra("word_translation", word.translation)
-            }
-            if (sentence != null) {
-                putExtra("sent_structure", sentence.structure)
-                putExtra("sent_spoken", sentence.spokenText)
-                putExtra("sent_ipa", sentence.pronunciation)
-                putExtra("sent_meaning", sentence.meaning)
-                putExtra("sent_example", sentence.example)
-                putExtra("sent_translation", sentence.exampleTranslation)
+        // Pre-prepare & show card while screen is OFF (turnScreenOn=false so screen stays off)
+        // That way the FULL learning card is ALREADY rendered the exact millisecond the user wakes the screen!
+        pendingScreenOffRunnable?.let { mainHandler.removeCallbacks(it) }
+        val r = Runnable {
+            val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
+            if (pm != null && !pm.isInteractive) {
+                triggerLockScreenDisplay(context, forceFresh = true, onlyIfNotInteractive = true)
             }
         }
+        pendingScreenOffRunnable = r
+        mainHandler.postDelayed(r, 350L)
+    }
 
-        // Always update public lock-screen notification (works on all OEMs & acts as full-screen fallback)
-        postLockScreenNotification(context, lockIntent, word, sentence)
+    private fun onScreenTurnedOn(context: Context) {
+        pendingScreenOffRunnable?.let { mainHandler.removeCallbacks(it) }
+        pendingScreenOffRunnable = null
 
-        // Launch full card directly over lock screen when allowed (Overlay permission on Android 10+)
-        val canLaunchDirectly = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || Settings.canDrawOverlays(context)
-        if (canLaunchDirectly) {
-            try {
-                context.startActivity(lockIntent)
-            } catch (e: Exception) {
-                e.printStackTrace()
+        if (!LockScreenPrefs.isEnabled(context)) return
+        if (!LockScreenPrefs.showWord(context) && !LockScreenPrefs.showSentence(context)) return
+
+        // If our card was already pre-launched on SCREEN_OFF and is visible, just keep it there cleanly!
+        if (LockScreenWordActivity.isVisible) {
+            return
+        }
+
+        val km = context.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
+        val isLocked = km == null || km.isKeyguardLocked || km.isDeviceLocked
+        if (!isLocked) return
+
+        triggerLockScreenDisplay(context, forceFresh = true, onlyIfNotInteractive = false)
+    }
+
+    private fun triggerLockScreenDisplay(
+        context: Context,
+        forceFresh: Boolean,
+        onlyIfNotInteractive: Boolean
+    ) {
+        val now = System.currentTimeMillis()
+        if (!forceFresh && now - lastTriggerTimeMs < 1200L) return
+        if (onlyIfNotInteractive && now - lastTriggerTimeMs < 800L) return
+        lastTriggerTimeMs = now
+
+        serviceScope.launch {
+            val wantWord = LockScreenPrefs.showWord(context)
+            val wantSent = LockScreenPrefs.showSentence(context)
+            val words = if (wantWord) LockScreenPrefs.loadAllWordsFromDbOrCache(context) else emptyList()
+            val sentences = if (wantSent) LockScreenPrefs.loadAllSentencesFromDbOrCache(context) else emptyList()
+
+            val word = words.randomOrNull()
+            val sentence = sentences.randomOrNull()
+            if (word == null && sentence == null) return@launch
+
+            val lockIntent = Intent(context, LockScreenWordActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                    Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS
+                putExtra("from_screen_event", true)
+                putExtra("random_seed", Random.nextInt(1, 100000))
+                if (word != null) {
+                    putExtra("word_text", word.word)
+                    putExtra("word_ipa", word.pronunciation)
+                    putExtra("word_meaning", word.meaning)
+                    putExtra("word_pos", word.partOfSpeech)
+                    putExtra("word_example", word.example)
+                    putExtra("word_translation", word.translation)
+                    putExtra("word_topic", word.topic)
+                    putExtra("word_level", word.level)
+                    putExtra("word_status", word.learnedStatus)
+                }
+                if (sentence != null) {
+                    putExtra("sent_structure", sentence.structure)
+                    putExtra("sent_spoken", sentence.spokenText)
+                    putExtra("sent_ipa", sentence.pronunciation)
+                    putExtra("sent_meaning", sentence.meaning)
+                    putExtra("sent_example", sentence.example)
+                    putExtra("sent_translation", sentence.exampleTranslation)
+                    putExtra("sent_topic", sentence.topic)
+                    putExtra("sent_level", sentence.level)
+                }
+            }
+
+            // Always update public lock-screen notification with FULL details (great fallback on strict OEMs)
+            postLockScreenNotification(context, lockIntent, word, sentence)
+
+            val canLaunchDirectly = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || Settings.canDrawOverlays(context)
+            if (canLaunchDirectly) {
+                mainHandler.post {
+                    try {
+                        context.startActivity(lockIntent)
+                    } catch (e: Exception) {
+                        e.printStackTrace()
+                    }
+                }
             }
         }
     }
@@ -405,30 +548,47 @@ class LockScreenService : Service() {
             )
 
             val title = when {
-                word != null && sentence != null -> "📚 ${word.word}  •  💬 Mẫu câu mới"
-                word != null -> "📚 ${word.word} ${word.pronunciation}".trim()
+                word != null && sentence != null -> "📚 ${word.word}  •  💬 ${sentence.structure}"
+                word != null -> "📚 ${word.word} ${word.partOfSpeech} ${word.pronunciation}".replace(Regex("\\s+"), " ").trim()
                 sentence != null -> "💬 ${sentence.structure}"
                 else -> "BQ VocaPlay"
             }
 
-            val body = buildString {
+            val fullBody = buildString {
                 if (word != null) {
-                    append("${word.word} (${word.meaning})")
+                    append("📚 TỪ VỰNG: ${word.word}")
+                    if (word.partOfSpeech.isNotBlank()) append(" (${word.partOfSpeech})")
+                    if (word.pronunciation.isNotBlank()) append("\nPhiên âm: ${word.pronunciation}")
+                    append("\nNghĩa: ${word.meaning}")
+                    if (word.example.isNotBlank()) {
+                        append("\nVí dụ: ${word.example}")
+                        if (word.translation.isNotBlank()) append("\nDịch: ${word.translation}")
+                    }
+                    if (word.topic.isNotBlank() || word.level.isNotBlank()) {
+                        append("\n[${listOf(word.topic, word.level).filter { it.isNotBlank() }.joinToString(" • ")}]")
+                    }
                 }
                 if (sentence != null) {
-                    if (isNotEmpty()) append("\n")
-                    append("${sentence.structure}")
-                    if (sentence.pronunciation.isNotBlank()) append(" ${sentence.pronunciation}")
-                    append(" — ${sentence.meaning}")
+                    if (isNotEmpty()) append("\n\n")
+                    append("💬 MẪU CÂU: ${sentence.structure}")
+                    if (sentence.pronunciation.isNotBlank()) append("\nPhiên âm: ${sentence.pronunciation}")
+                    append("\nNghĩa: ${sentence.meaning}")
+                    if (sentence.example.isNotBlank()) {
+                        append("\nVí dụ: ${sentence.example}")
+                        if (sentence.exampleTranslation.isNotBlank()) append("\nDịch: ${sentence.exampleTranslation}")
+                    }
+                    if (sentence.topic.isNotBlank() || sentence.level.isNotBlank()) {
+                        append("\n[${listOf(sentence.topic, sentence.level).filter { it.isNotBlank() }.joinToString(" • ")}]")
+                    }
                 }
             }
 
             val notif = NotificationCompat.Builder(context, CARD_CHANNEL_ID)
                 .setSmallIcon(R.mipmap.ic_launcher)
                 .setContentTitle(title)
-                .setContentText(body)
-                .setStyle(NotificationCompat.BigTextStyle().bigText(body).setBigContentTitle(title))
-                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setContentText(fullBody)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(fullBody).setBigContentTitle(title))
+                .setPriority(NotificationCompat.PRIORITY_MAX)
                 .setCategory(NotificationCompat.CATEGORY_REMINDER)
                 .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                 .setAutoCancel(true)
