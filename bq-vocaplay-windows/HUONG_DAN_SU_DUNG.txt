@@ -1,0 +1,70 @@
+====================================================================
+       HƯỚNG DẪN SỬ DỤNG BQ VOCAPLAY — PHIÊN BẢN WINDOWS (.EXE)
+====================================================================
+
+1. GIỚI THIỆU & NGUYÊN TẮC AN TOÀN
+- Toàn bộ mã nguồn Android gốc trong thư mục dự án được giữ nguyên 100%,
+  không bị chỉnh sửa hay ghi đè.
+- Phiên bản Windows được đóng gói độc lập trong thư mục:
+  bq-vocaplay-windows\
+
+--------------------------------------------------------------------
+2. CÁC CÁCH MỞ & CÀI ĐẶT ỨNG DỤNG TRÊN WINDOWS
+--------------------------------------------------------------------
+* CÁCH 1 (Khuyên dùng - Bộ cài đặt chuyên nghiệp):
+  Mở thư mục `bq-vocaplay-windows\dist\` và nhấp đúp vào file:
+  -> `BQ VocaPlay-Setup-4.11.6.exe`
+  Làm theo hướng dẫn trên màn hình để cài đặt lên Windows (tự động
+  tạo biểu tượng ngoài màn hình Desktop và Start Menu).
+
+* CÁCH 2 (Chạy ngay không cần cài đặt - Bản Portable):
+  Mở thư mục `bq-vocaplay-windows\dist\` và nhấp đúp vào file:
+  -> `BQ VocaPlay-Portable-4.11.6.exe`
+  Hoặc nhấp đúp `BQ_VocaPlay_Launcher.exe` (dung lượng siêu nhẹ)
+  hay `CHAY_NGAY_KHONG_CAN_CAI_DAT.bat` trong thư mục `bq-vocaplay-windows\`.
+
+* CÁCH 3 (Tự đóng gói lại khi chỉnh sửa):
+  - `TAO_FILE_EXE_TRUC_TIEP.bat`: Biên dịch lại Launcher .exe bằng trình
+    biên dịch .NET có sẵn của Windows.
+  - `CAI_DAT_VA_DONG_GOI_EXE.bat`: Cài đặt lại thư viện và xuất lại bộ cài
+    Electron NSIS + Portable mới.
+
+--------------------------------------------------------------------
+3. TỐI ƯU TRÌNH CHIẾU MÀN HÌNH LỚN & MÁY CHIẾU
+--------------------------------------------------------------------
+- Phím `F11` (hoặc nút "⛶ F11 Toàn màn hình" ở góc trên bên phải):
+  Bật/Tắt chế độ toàn màn hình cho lớp học hoặc phòng họp.
+- Nhóm nút `100% | 115% | 130%`: Phóng to chữ và thẻ bài để nhìn rõ từ xa.
+- Nút `🌗 Tương phản`: Tăng độ tương phản viền và chữ khi chiếu lên bảng trắng.
+- Nút `🌙 Tối / ☀️ Sáng`: Chuyển đổi giao diện Sáng/Tối dịu mắt.
+
+--------------------------------------------------------------------
+4. MINH BẠCH TÍNH NĂNG NGOẠI TUYẾN (OFFLINE) & TRỰC TUYẾN (ONLINE)
+--------------------------------------------------------------------
+[A] CÁC TÍNH NĂNG HOẠT ĐỘNG 100% NGOẠI TUYẾN (KHÔNG CẦN INTERNET):
+  - Kho từ vựng cá nhân: Thêm, sửa, xóa, tìm kiếm, lọc theo Từ loại
+    (n, v, adj, adv, prep, conj, pron, phr) và Chủ đề.
+  - Ôn tập Flashcards theo thuật toán Spaced Repetition SM-2.
+  - Toàn bộ 9 chuyên đề Ngữ pháp chi tiết + bài tập trắc nghiệm chấm điểm.
+  - Bảng tra cứu 153 Động từ Bất quy tắc (5 nhóm quy luật + mẹo nhớ + ví dụ).
+  - 11 Trò chơi trí tuệ (Ghép cặp, Trắc nghiệm, Luyện nghe TTS, Điền chữ,
+    Sắp xếp chữ, Đấu trường tốc độ 30s, Memory Cards, Hangman, 20 Câu,
+    Đường đua XP, Luyện phát âm).
+  - Đấu trường 1vs1 với AI Bot (4 cấp độ: Tập Sự, Chiến Binh, Cao Thủ,
+    Siêu Trí Tuệ) và 5 thể loại thi đấu.
+  - Phát âm giọng đọc tiếng Anh / tiếng Việt qua bộ giọng Windows có sẵn.
+  - Theo dõi thời gian học thực tế, Streak, XP, Xu Vàng, Cửa hàng Giao diện.
+  - Nhắc nhở ôn luyện (khi ứng dụng đang mở) và Nhập/Xuất file
+    (.txt, .csv, .xls/.xlsx, .doc/.docx, .json).
+  - Mọi dữ liệu học tập được lưu vĩnh viễn trên máy tính (localStorage).
+
+[B] CÁC TÍNH NĂNG YÊU CẦU KẾT NỐI INTERNET:
+  - Chat AI, Phòng Giao Tiếp AI (Emma/Alex), Quét ảnh AI, Tạo bộ từ AI,
+    Kiểm tra & Tạo bài Ngữ pháp AI: Cần kết nối Internet và API Key Gemini
+    cá nhân (cấu hình miễn phí tại tab Cài đặt -> Google AI Studio).
+  - Đấu trường 1vs1 Online 2 máy (Tạo phòng / Vào phòng bằng mã 4 số):
+    Cần kết nối Internet để đồng bộ qua máy chủ relay công cộng `ntfy.sh`.
+  - Nhận diện giọng nói Micro (Speech Recognition): Phụ thuộc hỗ trợ
+    nhận diện giọng nói của hệ điều hành / trình duyệt và mạng Internet
+    (luôn có tùy chọn gõ văn bản thay thế nếu không dùng Micro).
+====================================================================

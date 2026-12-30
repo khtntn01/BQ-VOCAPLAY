@@ -1,0 +1,33 @@
+*.iml
+.gradle/
+.kotlin/
+.aistudio/
+/local.properties
+local.properties
+/.idea/caches
+/.idea/libraries
+/.idea/modules.xml
+/.idea/workspace.xml
+/.idea/navEditor.xml
+/.idea/assetWizardSettings.xml
+.DS_Store
+/build/
+app/build/
+/captures/
+.externalNativeBuild/
+.cxx/
+.env
+*.jks
+*.keystore
+debug.keystore
+
+# Windows Electron build artifacts (distributed via GitHub Releases)
+bq-vocaplay-windows/node_modules/
+bq-vocaplay-windows/dist/
+
+# Compiled installers, APKs & zips (distributed via GitHub Releases)
+/*.apk
+/*.exe
+/*.zip
+bq-vocaplay-windows/*.exe
+!bq-vocaplay-windows/src/native-bridge/BQ_DuelBridge.exe

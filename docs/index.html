@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme-color="blue" data-dark="false">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BQ VocaPlay 4.12.0 - Ứng Dụng Học Từ Vựng, Mẫu Câu & Ngữ Pháp Tiếng Anh</title>
+  <link rel="icon" type="image/png" href="assets/app_icon.png" />
+  <link rel="stylesheet" href="styles.css?v=4.12.0" />
+</head>
+<body>
+  <div class="app-shell" id="app-shell">
+    <!-- Top Desktop & Presentation Toolbar -->
+    <header class="top-toolbar">
+      <div class="brand-group">
+        <img src="assets/app_icon.png" alt="BQ VocaPlay" class="brand-logo" onerror="this.style.display='none'" />
+        <div>
+          <span class="brand-title">BQ VOCAPLAY</span>
+          <span class="brand-version" id="header-version-badge">v4.12.0</span>
+        </div>
+      </div>
+
+      <div class="toolbar-stats">
+        <div class="stat-pill streak-pill" onclick="App.openStreakDialog()" title="Chuỗi ngày học liên tiếp">
+          <span>🔥</span>
+          <span id="toolbar-streak-text">1 Ngày</span>
+        </div>
+        <div class="stat-pill" onclick="App.openXpDialog()" title="Cấp độ & Kinh nghiệm">
+          <span>⭐</span>
+          <span id="toolbar-level-text">Cấp 1 (0 XP)</span>
+        </div>
+        <div class="stat-pill coins-pill" onclick="App.openShopDialog()" title="Cửa hàng Xu Vàng">
+          <span>🪙</span>
+          <span id="toolbar-coins-text">50 Xu</span>
+        </div>
+      </div>
+
+      <div class="toolbar-actions">
+        <div class="zoom-group" title="Phóng to giao diện cho màn hình lớn / máy chiếu">
+          <button class="zoom-btn active" id="zoom-100" onclick="App.setZoom(1)">100%</button>
+          <button class="zoom-btn" id="zoom-115" onclick="App.setZoom(1.15)">115%</button>
+          <button class="zoom-btn" id="zoom-130" onclick="App.setZoom(1.3)">130%</button>
+        </div>
+        <button class="icon-btn" onclick="App.toggleQuickSound()" id="toolbar-sound-btn" title="Bật/Tắt âm thanh trò chơi">
+          🔊
+        </button>
+        <button class="icon-btn" onclick="App.toggleQuickDarkMode()" id="toolbar-theme-btn" title="Chuyển nhanh chế độ Sáng / Tối">
+          🌙
+        </button>
+        <button class="icon-btn" onclick="App.toggleFullscreen()" title="Toàn màn hình (Phím tắt F11)">
+          ⛶ F11
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Body -->
+    <div class="app-body">
+      <!-- Navigation Sidebar -->
+      <nav class="side-nav">
+        <button class="nav-item active" data-tab="home" onclick="App.switchTab('home')">
+          <span class="nav-emoji">🏠</span>
+          <span>Trang chủ</span>
+        </button>
+        <button class="nav-item" data-tab="words" onclick="App.switchTab('words')">
+          <span class="nav-emoji">📚</span>
+          <span>Từ vựng</span>
+        </button>
+        <button class="nav-item" data-tab="sentences" onclick="App.switchTab('sentences')">
+          <span class="nav-emoji">💬</span>
+          <span>Mẫu câu</span>
+        </button>
+        <button class="nav-item" data-tab="grammar" onclick="App.switchTab('grammar')">
+          <span class="nav-emoji">📝</span>
+          <span>Ngữ pháp</span>
+        </button>
+        <button class="nav-item" data-tab="games" onclick="App.switchTab('games')">
+          <span class="nav-emoji">🎮</span>
+          <span>Trò chơi</span>
+        </button>
+        <button class="nav-item" data-tab="communication" onclick="App.switchTab('communication')">
+          <span class="nav-emoji">🗣️</span>
+          <span>Giao tiếp</span>
+        </button>
+        <button class="nav-item" data-tab="ai" onclick="App.switchTab('ai')">
+          <span class="nav-emoji">🤖</span>
+          <span>Chat AI</span>
+        </button>
+        <button class="nav-item" data-tab="settings" onclick="App.switchTab('settings')">
+          <span class="nav-emoji">⚙️</span>
+          <span>Cài đặt</span>
+        </button>
+
+        <div class="nav-footer">
+          <div style="font-weight:800;color:var(--primary);margin-bottom:4px;">⏱️ Phiên học thực tế</div>
+          <div id="sidebar-session-timer">Hôm nay: 0 giây</div>
+          <div style="font-size:10.5px;margin-top:4px;opacity:0.85;">Nhấn F11 để trình chiếu toàn màn hình</div>
+        </div>
+      </nav>
+
+      <!-- Main View Content -->
+      <main class="main-content" id="main-content">
+        <!-- Rendered dynamically by app.js -->
+      </main>
+    </div>
+  </div>
+
+  <!-- Reminder Popup Overlay -->
+  <div id="reminder-popup-container"></div>
+
+  <!-- Modal Container -->
+  <div id="modal-container"></div>
+
+  <!-- Toast Container -->
+  <div id="toast-container"></div>
+
+  <!-- Fireworks Canvas -->
+  <canvas id="fireworks-canvas"></canvas>
+
+  <!-- Hidden File Inputs -->
+  <input type="file" id="hidden-import-file-input" accept=".txt,.csv,.tsv,.docx,.doc,.xlsx,.xls" style="display:none" />
+  <input type="file" id="hidden-import-sentences-input" accept=".txt,.csv,.tsv,.docx,.doc,.xlsx,.xls,.json" style="display:none" />
+  <input type="file" id="hidden-camera-image-input" accept="image/*" style="display:none" />
+  <input type="file" id="hidden-mp3-input" accept="audio/mpeg,audio/*" style="display:none" />
+
+  <!-- Scripts -->
+  <script src="data.js?v=4.12.0"></script>
+  <script src="app.js?v=4.12.0"></script>
+  <script src="sentences.js?v=4.12.0"></script>
+</body>
+</html>
