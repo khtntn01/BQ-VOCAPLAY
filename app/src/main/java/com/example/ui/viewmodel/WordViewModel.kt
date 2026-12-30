@@ -215,6 +215,37 @@ class WordViewModel(application: Application) : AndroidViewModel(application), T
     )
     val showSentenceItem = _showSentenceItem.asStateFlow()
 
+    // Lock Screen Learning Card Preferences (Android)
+    private val _lockScreenEnabled = MutableStateFlow(
+        sharedPrefs.getBoolean(com.example.lockscreen.LockScreenPrefs.KEY_ENABLED, false)
+    )
+    val lockScreenEnabled = _lockScreenEnabled.asStateFlow()
+
+    private val _lockScreenShowWord = MutableStateFlow(
+        sharedPrefs.getBoolean(com.example.lockscreen.LockScreenPrefs.KEY_SHOW_WORD, true)
+    )
+    val lockScreenShowWord = _lockScreenShowWord.asStateFlow()
+
+    private val _lockScreenShowSentence = MutableStateFlow(
+        sharedPrefs.getBoolean(com.example.lockscreen.LockScreenPrefs.KEY_SHOW_SENTENCE, true)
+    )
+    val lockScreenShowSentence = _lockScreenShowSentence.asStateFlow()
+
+    fun updateLockScreenSettings(
+        enabled: Boolean = _lockScreenEnabled.value,
+        showWord: Boolean = _lockScreenShowWord.value,
+        showSentence: Boolean = _lockScreenShowSentence.value
+    ) {
+        _lockScreenEnabled.value = enabled
+        _lockScreenShowWord.value = showWord
+        _lockScreenShowSentence.value = showSentence
+        sharedPrefs.edit()
+            .putBoolean(com.example.lockscreen.LockScreenPrefs.KEY_ENABLED, enabled)
+            .putBoolean(com.example.lockscreen.LockScreenPrefs.KEY_SHOW_WORD, showWord)
+            .putBoolean(com.example.lockscreen.LockScreenPrefs.KEY_SHOW_SENTENCE, showSentence)
+            .apply()
+    }
+
     private val _featuredSeed = MutableStateFlow(0)
     val featuredSeed = _featuredSeed.asStateFlow()
 
@@ -247,6 +278,8 @@ class WordViewModel(application: Application) : AndroidViewModel(application), T
                         put("pronunciation", w.pronunciation)
                         put("meaning", w.meaning)
                         put("partOfSpeech", w.displayPartOfSpeech)
+                        put("example", w.example)
+                        put("translation", w.translation)
                     }
                 )
             }

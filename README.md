@@ -1,25 +1,33 @@
-# BQ VocaPlay v4.12.0 🚀
+# BQ VocaPlay v4.13.0 🚀
 
 Ứng dụng học **Từ vựng**, **Mẫu câu**, **Ngữ pháp**, **152 Động từ bất quy tắc**, **Trò chơi trí tuệ**, **Đấu trường 1vs1** (Internet / Wi-Fi Hotspot / Bluetooth / Bot AI) và **Giao tiếp AI (Gemini)** đa nền tảng (**Android**, **Windows**, **Web**).
 
 ---
 
-## 📥 Tải bản cập nhật mới nhất (v4.12.0)
+## 📥 Tải bản cập nhật mới nhất (v4.13.0)
 
 Truy cập trang **[GitHub Releases](https://github.com/khtntn01/BQ-VOCAPLAY/releases/latest)** để tải trực tiếp:
 
 | Nền tảng | File tải về | Ghi chú |
 | :--- | :--- | :--- |
-| **🤖 Android** | `BQ-VocaPlay-4.12.0.apk` | Bản APK `versionCode 3`, `versionName 4.12.0` *(ký debug — nếu máy đã cài bản cũ ký khác keystore, gỡ bản cũ 1 lần trước khi cài)*. |
-| **💻 Windows (Cài đặt)** | `BQ-VocaPlay-Setup-4.12.0.exe` | Bộ cài đặt NSIS x64 tự động tạo shortcut Desktop & Start Menu. |
-| **💻 Windows (Portable)** | `BQ-VocaPlay-Portable-4.12.0.exe` | Chạy ngay không cần cài đặt. |
-| **🌐 Web (Offline/Online)** | `BQ-VocaPlay-Web-4.12.0.zip` | Mở `index.html` trực tiếp hoặc chạy trên GitHub Pages / host tĩnh (mã nguồn sẵn trong thư mục `docs/`). |
+| **🤖 Android (v4.13.0)** | `BQ-VocaPlay-4.13.0.apk` | Bản APK `versionCode 4`, `versionName 4.13.0` — thêm **Thẻ học trên Màn hình khóa** *(ký debug — nếu máy đã cài bản cũ ký khác keystore, gỡ bản cũ 1 lần trước khi cài)*. |
+| **💻 Windows (Cài đặt)** | `BQ-VocaPlay-Setup-4.12.0.exe` *(trong Release v4.12.0)* | Bộ cài đặt NSIS x64 tự động tạo shortcut Desktop & Start Menu. |
+| **💻 Windows (Portable)** | `BQ-VocaPlay-Portable-4.12.0.exe` *(trong Release v4.12.0)* | Chạy ngay không cần cài đặt. |
+| **🌐 Web (Offline/Online)** | `BQ-VocaPlay-Web-4.12.0.zip` *(trong Release v4.12.0)* | Mở `index.html` trực tiếp hoặc chạy trên GitHub Pages / host tĩnh (mã nguồn sẵn trong thư mục `docs/`). |
 
 > **Mẹo dùng Web trực tuyến:** Trong mục **Settings → Pages** của repo, chọn branch `main` và thư mục `/docs` để kích hoạt địa chỉ Web chính thức tại `https://khtntn01.github.io/BQ-VOCAPLAY/`.
 
 ---
 
-## ✨ Tính năng mới trong phiên bản v4.12.0
+## ✨ Tính năng mới trong phiên bản v4.13.0 (Android)
+
+- **🔒 Hiển thị Từ vựng / Mẫu câu trên Màn hình khóa (trước khi mở khóa điện thoại):**
+  - Tự động hiện thẻ học đẹp mắt ngay khi bật sáng màn hình (`ACTION_SCREEN_ON`) kèm đồng hồ, ngày tháng, từ vựng/mẫu câu, phiên âm IPA, nghĩa tiếng Việt, ví dụ, nút đọc **`🔊 Nghe`**, **`🐢 Chậm 0.7x`**, **`🔄 Đổi khác`**, **`📱 Mở app`** và **`🔓 Đóng để mở khóa điện thoại`** (không vượt qua bảo mật màn hình khóa của máy).
+  - Trong **Cài đặt → Hiển thị trên màn hình khóa**: công tắc tổng **BẬT/TẮT**, chọn nhanh **`Chỉ Từ vựng` / `Chỉ Mẫu câu` / `Cả 2`**, công tắc bật/tắt riêng từng mục, nút **cấp quyền Hiển thị trên ứng dụng khác & Thông báo**, nút **`👁️ Xem thử màn hình khóa ngay`**.
+  - Tự động đồng bộ thông báo công khai (`VISIBILITY_PUBLIC`) trên màn hình khóa để hoạt động tốt ngay cả trên các máy Xiaomi/Oppo/Vivo giới hạn chạy nền.
+  - Tự động khởi động lại dịch vụ sau khi reboot điện thoại (`BOOT_COMPLETED`) nếu người dùng đang bật tính năng.
+
+## ✨ Tính năng nổi bật từ v4.12.0
 
 - **Menu `💬 Mẫu câu` hoàn toàn mới (đồng bộ cả Android, Windows & Web):**
   - Tích hợp sẵn **30 mẫu câu tiếng Anh thông dụng** thuộc 7 chủ đề (`Giao tiếp hàng ngày`, `Du lịch & Hỏi đường`, `Nhà hàng & Ăn uống`, `Mua sắm`, `Công việc & Phỏng vấn`, `Học tập`, `Sức khỏe & Khẩn cấp`).

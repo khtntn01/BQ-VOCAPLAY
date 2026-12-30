@@ -61,6 +61,8 @@ import com.example.data.GrammarQuestion
 import com.example.data.GrammarSection
 import com.example.data.GrammarTopic
 import com.example.ui.grammar.IrregularVerbsContent
+import com.example.lockscreen.LockScreenService
+import com.example.lockscreen.LockScreenSettingsCard
 import com.example.ui.sentences.DailyQuickDisplayCard
 import com.example.ui.sentences.QuickDisplaySettingsCard
 import com.example.ui.sentences.SentenceImportExportSection
@@ -84,6 +86,9 @@ class MainActivity : ComponentActivity() {
             e.printStackTrace()
         }
         handleReminderIntent(intent)
+        try {
+            LockScreenService.syncServiceState(this)
+        } catch (_: Throwable) {}
         setContent {
             val wordViewModel: WordViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
             val selectedTheme by wordViewModel.selectedTheme.collectAsStateWithLifecycle()
@@ -6929,6 +6934,9 @@ fun SettingsScreen(wordViewModel: WordViewModel) {
 
         // --- QUICK DISPLAY SETTINGS (1 Word / 1 Sentence Pattern / Both) ---
         QuickDisplaySettingsCard(wordViewModel = wordViewModel)
+
+        // --- LOCK SCREEN LEARNING CARD SETTINGS (Android) ---
+        LockScreenSettingsCard(wordViewModel = wordViewModel)
 
         // --- STUDY REMINDER SETTINGS ---
         val isReminderEnabled by wordViewModel.isReminderEnabled.collectAsStateWithLifecycle()

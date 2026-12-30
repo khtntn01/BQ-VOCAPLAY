@@ -17,8 +17,8 @@ android {
     applicationId = "com.aistudio.englishmaster.sikgsm"
     minSdk = 24
     targetSdk = 35
-    versionCode = 3
-    versionName = "4.12.0"
+    versionCode = 4
+    versionName = "4.13.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
