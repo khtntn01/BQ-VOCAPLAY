@@ -1,16 +1,16 @@
-# BQ VocaPlay v4.23.0 🚀
+# BQ VocaPlay v4.24.0 🚀
 
 Ứng dụng học **Từ vựng**, **Mẫu câu**, **Ngữ pháp**, **152 Động từ bất quy tắc**, **Trò chơi trí tuệ**, **Đấu trường 1vs1** (Internet / Wi-Fi Hotspot / Bluetooth / Bot AI) và **Giao tiếp AI (Gemini)** đa nền tảng (**Android**, **Windows**, **Web**).
 
 ---
 
-## 📥 Tải bản cập nhật mới nhất (v4.23.0)
+## 📥 Tải bản cập nhật mới nhất (v4.24.0)
 
 Truy cập trang **[GitHub Releases](https://github.com/khtntn01/BQ-VOCAPLAY/releases/latest)** để tải trực tiếp:
 
 | Nền tảng | File tải về | Ghi chú |
 | :--- | :--- | :--- |
-| **🤖 Android (v4.23.0)** | `BQ-VocaPlay-4.23.0.apk` | Bản APK `versionCode 14`, `versionName 4.23.0` — **Dùng thử 30 ngày chống gỡ cài lại (Google Sheet tab `Trials`), hết 30 ngày khóa toàn bộ trừ `Ngữ pháp` & `Chat AI`.** |
+| **🤖 Android (v4.24.0)** | `BQ-VocaPlay-4.24.0.apk` | Bản APK `versionCode 15`, `versionName 4.24.0` — **Đã kết nối URL Google Apps Script mới hỗ trợ đầy đủ `supportsTrial: true` (dùng thử 30 ngày chống gỡ cài lại qua tab `Trials`).** |
 | **💻 Windows (Cài đặt)** | `BQ-VocaPlay-Setup-4.12.0.exe` *(trong Release v4.12.0)* | Bộ cài đặt NSIS x64 tự động tạo shortcut Desktop & Start Menu. |
 | **💻 Windows (Portable)** | `BQ-VocaPlay-Portable-4.12.0.exe` *(trong Release v4.12.0)* | Chạy ngay không cần cài đặt. |
 | **🌐 Web (Offline/Online)** | `BQ-VocaPlay-Web-4.12.0.zip` *(trong Release v4.12.0)* | Mở `index.html` trực tiếp hoặc chạy trên GitHub Pages / host tĩnh (mã nguồn sẵn trong thư mục `docs/`). |
@@ -18,6 +18,10 @@ Truy cập trang **[GitHub Releases](https://github.com/khtntn01/BQ-VOCAPLAY/rel
 > **Mẹo dùng Web trực tuyến:** Trong mục **Settings → Pages** của repo, chọn branch `main` và thư mục `/docs` để kích hoạt địa chỉ Web chính thức tại `https://khtntn01.github.io/BQ-VOCAPLAY/`.
 
 ---
+
+## ✨ Cải tiến trong phiên bản v4.24.0 (Android & Web)
+
+- **🔗 Cập nhật URL Google Apps Script mới (`supportsTrial: true`, `trialDays: 30`)** cho cả Android và Web/Windows (`docs/`), kích hoạt chính thức cơ chế **dùng thử 30 ngày chống gỡ cài lại** trực tiếp với tab `Trials` trên Google Sheet.
 
 ## ✨ Cải tiến trong phiên bản v4.23.0 (Android & Web)
 

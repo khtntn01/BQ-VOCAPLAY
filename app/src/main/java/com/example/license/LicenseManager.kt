@@ -82,7 +82,7 @@ data class LicenseState(
 }
 
 object LicenseManager {
-    const val DEFAULT_LICENSE_API_URL = "https://script.google.com/macros/s/AKfycbwTL9ukHIYXQ313hpHxwJLFqLw8E5nIHdZF0Ql2mUEAegxr1DnfimwneZHUD1shsH4s/exec"
+    const val DEFAULT_LICENSE_API_URL = "https://script.google.com/macros/s/AKfycbzPX3uPot3vls2nwJV0ap5cL2o1oTz87SA_K_YnBda92A4w9rYDv2DZBq4YS3Pc7bpc/exec"
     const val TRIAL_DAYS = 30
     val ALLOWED_EXPIRED_TABS = setOf("grammar", "ai", "settings")
 

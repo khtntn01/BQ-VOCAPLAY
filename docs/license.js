@@ -4,7 +4,7 @@
 // Khi hết 30 ngày chưa kích hoạt: chỉ cho phép menu Ngữ pháp, Chat AI & Cài đặt
 // ============================================================================
 
-window.BQ_LICENSE_DEFAULT_API_URL = "https://script.google.com/macros/s/AKfycbwTL9ukHIYXQ313hpHxwJLFqLw8E5nIHdZF0Ql2mUEAegxr1DnfimwneZHUD1shsH4s/exec";
+window.BQ_LICENSE_DEFAULT_API_URL = "https://script.google.com/macros/s/AKfycbzPX3uPot3vls2nwJV0ap5cL2o1oTz87SA_K_YnBda92A4w9rYDv2DZBq4YS3Pc7bpc/exec";
 
 const LicenseManager = {
   STORAGE_KEY: "bq_vocaplay_license_v1",
@@ -251,7 +251,7 @@ const LicenseManager = {
         return updated;
       }
       const platform = this.isElectron() ? "Windows Desktop" : "Web Browser";
-      const version = (typeof App !== "undefined" && App.state && App.state.appVersion) ? `v${App.state.appVersion}` : "v4.23.0";
+      const version = (typeof App !== "undefined" && App.state && App.state.appVersion) ? `v${App.state.appVersion}` : "v4.24.0";
       const json = await this.callApi({
         action: "trial",
         hwid: this.getHwidSync(),
@@ -272,7 +272,7 @@ const LicenseManager = {
     if (key.length < 4) throw new Error("Vui lòng nhập mã key bản quyền hợp lệ.");
     const hwid = this.getHwidSync();
     const platform = this.isElectron() ? "Windows Desktop" : "Web Browser";
-    const version = (typeof App !== "undefined" && App.state && App.state.appVersion) ? `v${App.state.appVersion}` : "v4.23.0";
+    const version = (typeof App !== "undefined" && App.state && App.state.appVersion) ? `v${App.state.appVersion}` : "v4.24.0";
     const json = await this.callApi({
       action: "activate",
       key,
@@ -296,7 +296,7 @@ const LicenseManager = {
       throw new Error("Đã hết 30 ngày dùng thử. Vui lòng nhập mã key để mở khóa!");
     }
     const platform = this.isElectron() ? "Windows Desktop" : "Web Browser";
-    const version = (typeof App !== "undefined" && App.state && App.state.appVersion) ? `v${App.state.appVersion}` : "v4.23.0";
+    const version = (typeof App !== "undefined" && App.state && App.state.appVersion) ? `v${App.state.appVersion}` : "v4.24.0";
     const json = await this.callApi({
       action: "check",
       key: cur.licenseKey,
