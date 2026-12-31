@@ -164,13 +164,30 @@ fun MainContainer(wordViewModel: WordViewModel) {
     var currentTab by remember { mutableStateOf("home") }
     var showFlashcardsSession by remember { mutableStateOf(false) }
 
+    LaunchedEffect(Unit) {
+        com.example.license.LicenseManager.loadState(context)
+        com.example.license.LicenseManager.syncAccessOnline(context)
+    }
+    val licenseState by com.example.license.LicenseManager.stateFlow.collectAsStateWithLifecycle()
+    val hasFullAccess = licenseState.hasFullAccess
+
+    LaunchedEffect(hasFullAccess) {
+        if (!hasFullAccess) {
+            showFlashcardsSession = false
+        }
+    }
+
     Scaffold(
         bottomBar = {
-            BottomNavigationBar(currentTab = currentTab, onTabSelected = { 
-                currentTab = it 
-                bluetoothDuelViewModel.exitDuel()
-                gameViewModel.backToMenu() // Reset active game state if they leave
-            })
+            BottomNavigationBar(
+                currentTab = currentTab,
+                hasFullAccess = hasFullAccess,
+                onTabSelected = {
+                    currentTab = it
+                    bluetoothDuelViewModel.exitDuel()
+                    gameViewModel.backToMenu()
+                }
+            )
         }
     ) { innerPadding ->
         Row(
@@ -179,8 +196,6 @@ fun MainContainer(wordViewModel: WordViewModel) {
                 .padding(innerPadding)
                 .background(MaterialTheme.colorScheme.background)
         ) {
-            // Adaptive Side Navigation for landscape or larger screens (Medium/Expanded)
-            // Just standard screen column is excellent for all aspect ratios
             Box(modifier = Modifier.fillMaxSize()) {
                 AnimatedContent(
                     targetState = currentTab,
@@ -189,54 +204,68 @@ fun MainContainer(wordViewModel: WordViewModel) {
                     },
                     label = "TabTransition"
                 ) { targetTab ->
-                    when (targetTab) {
-                        "home" -> HomeScreen(
-                            wordViewModel = wordViewModel,
-                            onStartSession = { showFlashcardsSession = true },
-                            onPracticeGames = { currentTab = "games" },
-                            onStartBluetoothDuel = {
-                                currentTab = "games"
-                                gameViewModel.startBluetoothDuelGame()
-                            },
-                            onNavigateToCommunication = { currentTab = "communication" },
-                            onNavigateToSentences = { currentTab = "sentences" },
-                            onNavigateToSettings = { currentTab = "settings" }
+                    val allowed = targetTab in com.example.license.LicenseManager.ALLOWED_EXPIRED_TABS || hasFullAccess
+                    if (!allowed) {
+                        com.example.license.TrialExpiredLockScreen(
+                            licenseState = licenseState,
+                            onOpenSettings = { currentTab = "settings" },
+                            onOpenGrammar = { currentTab = "grammar" },
+                            onOpenAi = { currentTab = "ai" }
                         )
-                        "words" -> WordsScreen(wordViewModel = wordViewModel)
-                        "sentences" -> SentencePatternsScreen(
-                            wordViewModel = wordViewModel,
-                            onOpenSettings = { currentTab = "settings" }
-                        )
-                        "grammar" -> GrammarScreen(wordViewModel = wordViewModel)
-                        "games" -> GamesScreen(
-                            gameViewModel = gameViewModel,
-                            bluetoothDuelViewModel = bluetoothDuelViewModel
-                        )
-                        "ai" -> ChatAiScreen(
-                            wordViewModel = wordViewModel,
-                            onNavigateToSettings = { currentTab = "settings" }
-                        )
-                        "communication" -> CommunicationScreen(
-                            wordViewModel = wordViewModel,
-                            onNavigateToSettings = { currentTab = "settings" }
-                        )
-                        "settings" -> SettingsScreen(wordViewModel = wordViewModel)
+                    } else {
+                        when (targetTab) {
+                            "home" -> HomeScreen(
+                                wordViewModel = wordViewModel,
+                                onStartSession = { showFlashcardsSession = true },
+                                onPracticeGames = { currentTab = "games" },
+                                onStartBluetoothDuel = {
+                                    currentTab = "games"
+                                    gameViewModel.startBluetoothDuelGame()
+                                },
+                                onNavigateToCommunication = { currentTab = "communication" },
+                                onNavigateToSentences = { currentTab = "sentences" },
+                                onNavigateToSettings = { currentTab = "settings" }
+                            )
+                            "words" -> WordsScreen(wordViewModel = wordViewModel)
+                            "sentences" -> SentencePatternsScreen(
+                                wordViewModel = wordViewModel,
+                                onOpenSettings = { currentTab = "settings" }
+                            )
+                            "grammar" -> GrammarScreen(wordViewModel = wordViewModel)
+                            "games" -> GamesScreen(
+                                gameViewModel = gameViewModel,
+                                bluetoothDuelViewModel = bluetoothDuelViewModel
+                            )
+                            "ai" -> ChatAiScreen(
+                                wordViewModel = wordViewModel,
+                                onNavigateToSettings = { currentTab = "settings" }
+                            )
+                            "communication" -> CommunicationScreen(
+                                wordViewModel = wordViewModel,
+                                onNavigateToSettings = { currentTab = "settings" }
+                            )
+                            "settings" -> SettingsScreen(wordViewModel = wordViewModel)
+                        }
                     }
                 }
 
                 // Spaced Repetition Practice Session Overlays
-                if (showFlashcardsSession) {
+                if (showFlashcardsSession && hasFullAccess) {
                     FlashcardsSessionDialog(
                         wordViewModel = wordViewModel,
                         onDismiss = { showFlashcardsSession = false }
                     )
                 }
 
-                // Study Reminder Popup Overlay (Popup Banner with App Icon OR Sound Alarm Popup with Reminder Text)
+                // Study Reminder Popup Overlay
                 com.example.ui.reminder.ReminderPopupOverlay(
                     onStartReviewNow = {
-                        currentTab = "home"
-                        showFlashcardsSession = true
+                        if (hasFullAccess) {
+                            currentTab = "home"
+                            showFlashcardsSession = true
+                        } else {
+                            currentTab = "settings"
+                        }
                     },
                     onSpeakText = { text, rate ->
                         wordViewModel.speakWithRate(text, rate, forceEnglish = true)
@@ -248,7 +277,11 @@ fun MainContainer(wordViewModel: WordViewModel) {
 }
 
 @Composable
-fun BottomNavigationBar(currentTab: String, onTabSelected: (String) -> Unit) {
+fun BottomNavigationBar(
+    currentTab: String,
+    hasFullAccess: Boolean = true,
+    onTabSelected: (String) -> Unit
+) {
     Surface(
         color = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
         tonalElevation = 3.dp,
@@ -278,6 +311,7 @@ fun BottomNavigationBar(currentTab: String, onTabSelected: (String) -> Unit) {
 
             items.forEach { (route, label, emoji) ->
                 val isSelected = currentTab == route
+                val isLocked = !hasFullAccess && route !in com.example.license.LicenseManager.ALLOWED_EXPIRED_TABS
                 Column(
                     modifier = Modifier
                         .clip(RoundedCornerShape(12.dp))
@@ -290,13 +324,13 @@ fun BottomNavigationBar(currentTab: String, onTabSelected: (String) -> Unit) {
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {
-                    Text(emoji, fontSize = if (isSelected) 22.sp else 18.sp)
+                    Text(if (isLocked) "🔒" else emoji, fontSize = if (isSelected) 22.sp else 18.sp)
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = label,
                         fontSize = 10.sp,
                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                        color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                        color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (isLocked) 0.6f else 1f)
                     )
                 }
             }

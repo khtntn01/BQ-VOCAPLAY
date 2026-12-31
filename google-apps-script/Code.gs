@@ -1,9 +1,10 @@
 /**
  * ============================================================================
- * GOOGLE APPS SCRIPT — QUẢN LÝ BẢN QUYỀN BQ VOCAPLAY
+ * GOOGLE APPS SCRIPT — QUẢN LÝ BẢN QUYỀN & DÙNG THỬ 30 NGÀY BQ VOCAPLAY
  * ============================================================================
  * Tên file Google Sheet khuyến nghị: QUẢN LÝ BẢN QUYỀN BQ VOCAPLAY
- * Cấu trúc hàng 1 (chính xác theo bảng quản lý):
+ *
+ * Trang tính 1 (Keys — hoặc trang tính đầu tiên của file):
  *   A: Mã Key
  *   B: Tên khách hàng
  *   C: SĐT / Email
@@ -15,21 +16,24 @@
  *   I: Lần cuối kiểm tra
  *   J: Ghi chú
  *
- * CÁCH TRIỂN KHAI (Web App):
- *   1. Tiện ích mở rộng -> Apps Script -> Dán toàn bộ mã này vào Code.gs -> Lưu.
- *   2. Tải lại trang Google Sheet -> xuất hiện menu "🔑 Bản quyền BQ VocaPlay".
- *   3. Bấm "Triển khai" -> "Tùy chọn triển khai mới" -> Loại: "Ứng dụng web".
- *      - Thực thi dưới tư cách (Execute as): Tôi (Me)
- *      - Người có quyền truy cập (Who has access): Bất kỳ ai (Anyone)
- *   4. Sao chép URL Web App có đuôi "/exec" dán vào mục
- *      "Cài đặt -> Thông tin bản quyền & Kích hoạt -> Cấu hình máy chủ Google Sheet".
+ * Trang tính 2 (Trials — TỰ ĐỘNG TẠO khi có máy dùng thử lần đầu):
+ *   A: Mã máy (HWID)         (chống gỡ app cài lại để reset 30 ngày dùng thử!)
+ *   B: Ngày bắt đầu dùng thử
+ *   C: Hết hạn dùng thử
+ *   D: Số ngày còn lại
+ *   E: Nền tảng
+ *   F: Phiên bản
+ *   G: Lần cuối kiểm tra
  *
- * LƯU Ý BẢO MẬT:
- *   - Giữ Google Sheet ở chế độ RIÊNG TƯ (Restricted), KHÔNG bật chia sẻ công khai.
- *   - Chỉ có URL Web App (/exec) nhận yêu cầu kiểm tra/kích hoạt từng mã key cụ thể.
+ * CÁCH CẬP NHẬT KHI NÂNG CẤP TỪ BẢN CŨ:
+ *   1. Dán toàn bộ mã này vào Code.gs -> Lưu (Ctrl+S).
+ *   2. Bấm "Triển khai" -> "Quản lý bản triển khai" -> biểu tượng bút chì (Chỉnh sửa)
+ *      -> Phiên bản: "Phiên bản mới" -> Bấm "Triển khai" (URL /exec giữ nguyên!).
  */
 
-var SHEET_NAME_DEFAULT = 'Keys'; // Nếu không tìm thấy sẽ dùng trang tính đầu tiên
+var SHEET_NAME_DEFAULT = 'Keys';
+var TRIAL_SHEET_NAME = 'Trials';
+var TRIAL_DAYS = 30;
 var TZ = 'Asia/Ho_Chi_Minh';
 
 var HEADERS = [
@@ -43,6 +47,16 @@ var HEADERS = [
   'Ngày kích hoạt',
   'Lần cuối kiểm tra',
   'Ghi chú'
+];
+
+var TRIAL_HEADERS = [
+  'Mã máy (HWID)',
+  'Ngày bắt đầu dùng thử',
+  'Hết hạn dùng thử',
+  'Số ngày còn lại',
+  'Nền tảng',
+  'Phiên bản',
+  'Lần cuối kiểm tra'
 ];
 
 var STATUS_UNUSED = 'Chưa kích hoạt';
@@ -71,6 +85,30 @@ function getLicenseSheet_() {
   return sheet;
 }
 
+function getOrCreateTrialSheet_() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = ss.getSheetByName(TRIAL_SHEET_NAME);
+  if (!sheet) {
+    sheet = ss.insertSheet(TRIAL_SHEET_NAME);
+    var hr = sheet.getRange(1, 1, 1, TRIAL_HEADERS.length);
+    hr.setValues([TRIAL_HEADERS]);
+    hr.setBackground('#0F4C5C');
+    hr.setFontColor('#FFFFFF');
+    hr.setFontWeight('bold');
+    hr.setHorizontalAlignment('center');
+    hr.setVerticalAlignment('middle');
+    sheet.setRowHeight(1, 30);
+    sheet.setFrozenRows(1);
+    var widths = [205, 165, 165, 130, 175, 110, 165];
+    for (var i = 0; i < widths.length; i++) {
+      sheet.setColumnWidth(i + 1, widths[i]);
+    }
+    sheet.getRange('A2:C5000').setNumberFormat('@');
+    sheet.getRange('E2:G5000').setNumberFormat('@');
+  }
+  return sheet;
+}
+
 function formatNow_(dateObj) {
   return Utilities.formatDate(dateObj || new Date(), TZ, 'dd/MM/yyyy HH:mm:ss');
 }
@@ -84,7 +122,6 @@ function parseSheetDate_(val) {
   if (!s || s.toLowerCase() === 'vĩnh viễn' || s.toLowerCase() === 'vinh vien') {
     return null;
   }
-  // Format dd/MM/yyyy HH:mm:ss or dd/MM/yyyy
   var m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{1,2})(?::(\d{1,2}))?)?$/);
   if (m) {
     var d = parseInt(m[1], 10);
@@ -93,9 +130,8 @@ function parseSheetDate_(val) {
     var hh = m[4] ? parseInt(m[4], 10) : 23;
     var mm = m[5] ? parseInt(m[5], 10) : 59;
     var ss = m[6] ? parseInt(m[6], 10) : 59;
-    return new Date(Date.UTC(y, mo, d, hh - 7, mm, ss)); // UTC+7
+    return new Date(Date.UTC(y, mo, d, hh - 7, mm, ss));
   }
-  // ISO yyyy-MM-dd
   var iso = new Date(s);
   if (!isNaN(iso.getTime())) return iso;
   return null;
@@ -114,19 +150,19 @@ function jsonOut_(obj) {
 function onOpen() {
   SpreadsheetApp.getUi()
     .createMenu('🔑 Bản quyền BQ VocaPlay')
-    .addItem('🛠️ Thiết lập tiêu đề & Dropdown chuẩn', 'setupLicenseSheet')
+    .addItem('🛠️ Thiết lập tiêu đề & Dropdown chuẩn (+ tab Trials)', 'setupLicenseSheet')
     .addItem('➕ Tạo nhanh Key bản quyền', 'promptGenerateKeys')
     .addSeparator()
     .addItem('🔓 Reset mã máy (HWID) dòng đang chọn', 'resetSelectedHwid')
     .addItem('⛔ Khóa / Mở khóa Key dòng đang chọn', 'toggleLockSelectedKey')
+    .addItem('🔄 Reset dùng thử (trong tab Trials)', 'resetSelectedTrial')
     .addSeparator()
-    .addItem('📊 Thống kê nhanh Key', 'showQuickStats')
+    .addItem('📊 Thống kê nhanh Key & Dùng thử', 'showQuickStats')
     .addToUi();
 }
 
 function setupLicenseSheet() {
   var sheet = getLicenseSheet_();
-  // Header row A1:J1
   var headerRange = sheet.getRange(1, 1, 1, HEADERS.length);
   headerRange.setValues([HEADERS]);
   headerRange.setBackground('#1B3A7A');
@@ -137,19 +173,16 @@ function setupLicenseSheet() {
   sheet.setRowHeight(1, 32);
   sheet.setFrozenRows(1);
 
-  // Format text columns to keep leading zeros (SĐT) and exact date strings
   sheet.getRange('A2:D5000').setNumberFormat('@');
   sheet.getRange('F2:J5000').setNumberFormat('@');
   sheet.getRange('E2:E5000').setNumberFormat('0');
 
-  // Dropdown validation for column D (Trạng thái)
   var rule = SpreadsheetApp.newDataValidation()
     .requireValueInList(STATUS_LIST, true)
     .setAllowInvalid(false)
     .build();
   sheet.getRange('D2:D5000').setDataValidation(rule);
 
-  // Conditional formatting for visual clarity
   var statusRange = sheet.getRange('D2:D5000');
   var rules = [
     SpreadsheetApp.newConditionalFormatRule()
@@ -171,13 +204,14 @@ function setupLicenseSheet() {
   ];
   sheet.setConditionalFormatRules(rules);
 
-  // Column widths
   var widths = [195, 175, 165, 140, 145, 155, 195, 155, 155, 220];
   for (var i = 0; i < widths.length; i++) {
     sheet.setColumnWidth(i + 1, widths[i]);
   }
 
-  SpreadsheetApp.getUi().alert('✅ Đã thiết lập chuẩn 10 cột và Dropdown trạng thái cho sheet "' + sheet.getName() + '"!');
+  getOrCreateTrialSheet_();
+
+  SpreadsheetApp.getUi().alert('✅ Đã thiết lập chuẩn 10 cột Keys và tab Trials (dùng thử 30 ngày chống gỡ cài lại)!');
 }
 
 function generateKeyCode_() {
@@ -260,7 +294,25 @@ function resetSelectedHwid() {
   var oldNote = String(sheet.getRange(row, COL_NOTE).getValue() || '').trim();
   var append = 'Reset HWID ' + formatNow_();
   sheet.getRange(row, COL_NOTE).setValue(oldNote ? (oldNote + ' | ' + append) : append);
-  SpreadsheetApp.getUi().alert('🔓 Đã reset mã máy cho key ' + keyVal + '. Khách hàng có thể kích hoạt trên thiết bị mới!');
+  SpreadsheetApp.getUi().alert('🔓 Đã reset mã máy cho key ' + keyVal + '.');
+}
+
+function resetSelectedTrial() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var active = ss.getActiveSheet();
+  if (active.getName() !== TRIAL_SHEET_NAME) {
+    SpreadsheetApp.getUi().alert('⚠️ Hãy mở tab "' + TRIAL_SHEET_NAME + '" và chọn dòng thiết bị muốn cấp lại 30 ngày dùng thử.');
+    return;
+  }
+  var row = active.getActiveRange().getRow();
+  if (row < 2) {
+    SpreadsheetApp.getUi().alert('⚠️ Hãy chọn dòng từ hàng 2 trở xuống.');
+    return;
+  }
+  var hwid = String(active.getRange(row, 1).getValue() || '').trim();
+  if (!hwid) return;
+  active.deleteRow(row);
+  SpreadsheetApp.getUi().alert('🔄 Đã xóa lịch sử dùng thử cho mã máy ' + hwid + '. Lần mở app tới máy này sẽ có 30 ngày mới.');
 }
 
 function toggleLockSelectedKey() {
@@ -298,13 +350,16 @@ function showQuickStats() {
       else unused++;
     }
   }
+  var trialSheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(TRIAL_SHEET_NAME);
+  var trialCount = (trialSheet && trialSheet.getLastRow() >= 2) ? (trialSheet.getLastRow() - 1) : 0;
   SpreadsheetApp.getUi().alert(
-    '📊 THỐNG KÊ KEY BQ VOCAPLAY\n\n' +
+    '📊 THỐNG KÊ BQ VOCAPLAY\n\n' +
     '• Tổng số key: ' + total + '\n' +
     '• Chưa kích hoạt: ' + unused + '\n' +
     '• Đã kích hoạt: ' + active + '\n' +
     '• Hết hạn: ' + expired + '\n' +
-    '• Bị khóa: ' + blocked
+    '• Bị khóa: ' + blocked + '\n' +
+    '• Thiết bị đã dùng thử (Trials): ' + trialCount
   );
 }
 
@@ -324,11 +379,96 @@ function doPost(e) {
       if (body && typeof body === 'object') {
         Object.keys(body).forEach(function(k) { params[k] = body[k]; });
       }
-    } catch (err) {
-      // ignore non-JSON body
-    }
+    } catch (err) {}
   }
   return handleRequest_(params);
+}
+
+function handleTrial_(params) {
+  var hwidInput = String(params.hwid || '').trim().toUpperCase();
+  var platform = String(params.platform || '').trim();
+  var appVersion = String(params.version || '').trim();
+
+  if (!hwidInput) {
+    return jsonOut_({ ok: false, status: 'invalid', message: 'Thiếu mã máy (HWID) để kiểm tra dùng thử.' });
+  }
+
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(10000)) {
+    return jsonOut_({ ok: false, status: 'busy', message: 'Hệ thống đang bận, vui lòng thử lại sau vài giây.' });
+  }
+
+  try {
+    var sheet = getOrCreateTrialSheet_();
+    var now = new Date();
+    var nowMs = now.getTime();
+    var nowStr = formatNow_(now);
+    var lastRow = sheet.getLastRow();
+
+    if (lastRow >= 2) {
+      var values = sheet.getRange(2, 1, lastRow - 1, TRIAL_HEADERS.length).getValues();
+      for (var i = 0; i < values.length; i++) {
+        var rowHwid = String(values[i][0] || '').trim().toUpperCase();
+        if (rowHwid === hwidInput) {
+          var rowIdx = i + 2;
+          var startDate = parseSheetDate_(values[i][1]) || now;
+          var expireDate = parseSheetDate_(values[i][2]) || new Date(startDate.getTime() + TRIAL_DAYS * 86400000);
+          var remainMs = expireDate.getTime() - nowMs;
+          var daysLeft = remainMs > 0 ? Math.ceil(remainMs / 86400000) : 0;
+
+          sheet.getRange(rowIdx, 4).setValue(daysLeft);
+          if (platform) sheet.getRange(rowIdx, 5).setNumberFormat('@').setValue(platform);
+          if (appVersion) sheet.getRange(rowIdx, 6).setNumberFormat('@').setValue(appVersion);
+          sheet.getRange(rowIdx, 7).setNumberFormat('@').setValue(nowStr);
+
+          var isExpired = remainMs <= 0;
+          return jsonOut_({
+            ok: !isExpired,
+            status: isExpired ? 'trial_expired' : 'trial',
+            hwid: hwidInput,
+            trialStartedAt: formatNow_(startDate),
+            trialStartedAtMs: startDate.getTime(),
+            trialExpiresAt: formatNow_(expireDate),
+            trialExpiresAtMs: expireDate.getTime(),
+            daysRemaining: daysLeft,
+            serverNowMs: nowMs,
+            checkedAt: nowStr,
+            message: isExpired
+              ? ('Đã hết ' + TRIAL_DAYS + ' ngày dùng thử (hết hạn: ' + formatNow_(expireDate) + '). Chỉ được dùng Ngữ pháp & Chat AI.')
+              : ('Đang dùng thử miễn phí: còn ' + daysLeft + ' ngày (hết hạn: ' + formatNow_(expireDate) + ').')
+          });
+        }
+      }
+    }
+
+    // First time this HWID uses the app — record immutable start & 30-day expiry
+    var expireDateNew = new Date(nowMs + TRIAL_DAYS * 86400000);
+    var expireStrNew = formatNow_(expireDateNew);
+    var newRowIdx = Math.max(2, lastRow + 1);
+    sheet.getRange(newRowIdx, 1, 1, TRIAL_HEADERS.length).setValues([[
+      hwidInput, nowStr, expireStrNew, TRIAL_DAYS, platform, appVersion, nowStr
+    ]]);
+    sheet.getRange(newRowIdx, 1, 1, 3).setNumberFormat('@');
+    sheet.getRange(newRowIdx, 5, 1, 3).setNumberFormat('@');
+
+    return jsonOut_({
+      ok: true,
+      status: 'trial',
+      hwid: hwidInput,
+      trialStartedAt: nowStr,
+      trialStartedAtMs: nowMs,
+      trialExpiresAt: expireStrNew,
+      trialExpiresAtMs: expireDateNew.getTime(),
+      daysRemaining: TRIAL_DAYS,
+      serverNowMs: nowMs,
+      checkedAt: nowStr,
+      message: 'Chào mừng! Bạn có ' + TRIAL_DAYS + ' ngày dùng thử miễn phí (hết hạn: ' + expireStrNew + ').'
+    });
+  } catch (err) {
+    return jsonOut_({ ok: false, status: 'error', message: 'Lỗi máy chủ dùng thử: ' + String(err) });
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 function handleRequest_(params) {
@@ -339,8 +479,15 @@ function handleRequest_(params) {
       ok: true,
       status: 'ok',
       sheetName: s.getName(),
+      trialDays: TRIAL_DAYS,
+      serverNowMs: new Date().getTime(),
+      supportsTrial: true,
       message: 'Kết nối máy chủ Google Sheet BQ VocaPlay thành công!'
     });
+  }
+
+  if (action === 'trial') {
+    return handleTrial_(params);
   }
 
   var keyInput = String(params.key || '').trim().toUpperCase();
@@ -386,6 +533,7 @@ function handleRequest_(params) {
     }
 
     var now = new Date();
+    var nowMs = now.getTime();
     var nowStr = formatNow_(now);
     var curName = String(row[COL_NAME - 1] || '').trim();
     var curContact = String(row[COL_CONTACT - 1] || '').trim();
@@ -406,12 +554,12 @@ function handleRequest_(params) {
         ok: false,
         status: 'blocked',
         key: keyInput,
+        serverNowMs: nowMs,
         message: 'Mã key này đã bị khóa. Vui lòng liên hệ tác giả để được hỗ trợ.'
       });
     }
 
-    // Check if already expired
-    if (curStatus === STATUS_EXPIRED || (curExpireDate && now.getTime() > curExpireDate.getTime())) {
+    if (curStatus === STATUS_EXPIRED || (curExpireDate && nowMs > curExpireDate.getTime())) {
       sheet.getRange(rowIndex, COL_STATUS).setValue(STATUS_EXPIRED);
       sheet.getRange(rowIndex, COL_LAST_CHECK).setNumberFormat('@').setValue(nowStr);
       return jsonOut_({
@@ -425,18 +573,19 @@ function handleRequest_(params) {
         expiresAtMs: curExpireDate ? curExpireDate.getTime() : 0,
         activatedAt: curActivatedStr,
         checkedAt: nowStr,
+        serverNowMs: nowMs,
         hwid: curHwid,
         message: 'Mã key đã hết hạn sử dụng (' + (curExpireStr || '') + ').'
       });
     }
 
-    // Handle CHECK action
     if (action === 'check') {
       if (!curHwid || curStatus === STATUS_UNUSED) {
         return jsonOut_({
           ok: false,
           status: 'unactivated',
           key: keyInput,
+          serverNowMs: nowMs,
           message: 'Mã key này chưa được kích hoạt.'
         });
       }
@@ -446,6 +595,7 @@ function handleRequest_(params) {
           ok: false,
           status: 'wrong_device',
           key: keyInput,
+          serverNowMs: nowMs,
           message: 'Mã key đang được gắn với thiết bị khác. Liên hệ tác giả để reset mã máy!'
         });
       }
@@ -461,23 +611,23 @@ function handleRequest_(params) {
         expiresAtMs: (days === 0 || !curExpireDate) ? 0 : curExpireDate.getTime(),
         activatedAt: curActivatedStr,
         checkedAt: nowStr,
+        serverNowMs: nowMs,
         hwid: curHwid,
         message: 'Bản quyền đang hoạt động hợp lệ!'
       });
     }
 
-    // Handle ACTIVATE action
     if (curHwid && curHwid !== hwidInput) {
       sheet.getRange(rowIndex, COL_LAST_CHECK).setNumberFormat('@').setValue(nowStr);
       return jsonOut_({
         ok: false,
         status: 'wrong_device',
         key: keyInput,
+        serverNowMs: nowMs,
         message: 'Mã key đã được kích hoạt trên một thiết bị khác! Liên hệ tác giả để reset mã máy (HWID).'
       });
     }
 
-    // First-time activation (or re-activating after reset)
     var isFirstTime = !curHwid || curStatus === STATUS_UNUSED;
     var finalName = curName || customerInput;
     var finalContact = curContact || contactInput;
@@ -487,7 +637,7 @@ function handleRequest_(params) {
 
     if (days > 0) {
       if (isFirstTime || !finalExpireDate) {
-        finalExpireDate = new Date(now.getTime() + days * 24 * 60 * 60 * 1000);
+        finalExpireDate = new Date(nowMs + days * 24 * 60 * 60 * 1000);
       }
       finalExpireStr = formatNow_(finalExpireDate);
     }
@@ -519,6 +669,7 @@ function handleRequest_(params) {
       expiresAtMs: (days === 0 || !finalExpireDate) ? 0 : finalExpireDate.getTime(),
       activatedAt: finalActivatedStr,
       checkedAt: nowStr,
+      serverNowMs: nowMs,
       hwid: hwidInput,
       message: isFirstTime
         ? ('Kích hoạt bản quyền thành công! Hạn dùng: ' + finalExpireStr)

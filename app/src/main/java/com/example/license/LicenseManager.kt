@@ -6,6 +6,9 @@ import android.os.Build
 import android.provider.Settings
 import com.example.BuildConfig
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.BufferedReader
@@ -14,10 +17,14 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 import java.security.MessageDigest
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import java.util.UUID
+import kotlin.math.ceil
 
 data class LicenseState(
-    val status: String = LicenseManager.STATUS_UNACTIVATED,
+    val status: String = LicenseManager.STATUS_TRIAL,
     val licenseKey: String = "",
     val customerName: String = "",
     val contact: String = "",
@@ -27,33 +34,61 @@ data class LicenseState(
     val activatedAt: String = "",
     val lastCheckedAt: String = "",
     val hwid: String = "",
-    val serverUrl: String = "",
-    val lastMessage: String = ""
+    val lastMessage: String = "",
+    val trialStartedAt: String = "",
+    val trialStartedAtMs: Long = 0L,
+    val trialExpiresAt: String = "",
+    val trialExpiresAtMs: Long = 0L,
+    val maxSeenNowMs: Long = 0L,
+    val trialSyncedWithServer: Boolean = false
 ) {
-    val isActiveNow: Boolean
-        get() {
-            if (status != LicenseManager.STATUS_ACTIVE) return false
-            if (expiresAtMs > 0L && System.currentTimeMillis() > expiresAtMs) return false
-            return true
-        }
+    private val effectiveNowMs: Long
+        get() = maxOf(System.currentTimeMillis(), maxSeenNowMs)
 
     val effectiveStatus: String
-        get() {
-            if (status == LicenseManager.STATUS_ACTIVE && expiresAtMs > 0L && System.currentTimeMillis() > expiresAtMs) {
-                return LicenseManager.STATUS_EXPIRED
+        get() = when (status) {
+            LicenseManager.STATUS_ACTIVE -> {
+                if (expiresAtMs > 0L && effectiveNowMs > expiresAtMs) {
+                    LicenseManager.STATUS_EXPIRED
+                } else {
+                    LicenseManager.STATUS_ACTIVE
+                }
             }
-            return status
+            LicenseManager.STATUS_BLOCKED,
+            LicenseManager.STATUS_EXPIRED,
+            LicenseManager.STATUS_WRONG_DEVICE -> status
+            LicenseManager.STATUS_TRIAL_EXPIRED -> LicenseManager.STATUS_TRIAL_EXPIRED
+            else -> {
+                if (trialExpiresAtMs > 0L && effectiveNowMs > trialExpiresAtMs) {
+                    LicenseManager.STATUS_TRIAL_EXPIRED
+                } else {
+                    LicenseManager.STATUS_TRIAL
+                }
+            }
+        }
+
+    val isActiveLicense: Boolean
+        get() = effectiveStatus == LicenseManager.STATUS_ACTIVE
+
+    val hasFullAccess: Boolean
+        get() = effectiveStatus == LicenseManager.STATUS_ACTIVE || effectiveStatus == LicenseManager.STATUS_TRIAL
+
+    val trialDaysRemaining: Int
+        get() {
+            if (effectiveStatus != LicenseManager.STATUS_TRIAL || trialExpiresAtMs <= 0L) return 0
+            val diff = trialExpiresAtMs - effectiveNowMs
+            return if (diff > 0L) ceil(diff / 86_400_000.0).toInt().coerceIn(0, LicenseManager.TRIAL_DAYS) else 0
         }
 }
 
 object LicenseManager {
-    /**
-     * Sau khi triển khai Google Apps Script Web App (/exec) từ google-apps-script/Code.gs,
-     * có thể dán URL mặc định vào đây (hoặc nhập trực tiếp trong Cài đặt -> Bản quyền).
-     */
     const val DEFAULT_LICENSE_API_URL = "https://script.google.com/macros/s/AKfycbwTL9ukHIYXQ313hpHxwJLFqLw8E5nIHdZF0Ql2mUEAegxr1DnfimwneZHUD1shsH4s/exec"
+    const val TRIAL_DAYS = 30
+    val ALLOWED_EXPIRED_TABS = setOf("grammar", "ai", "settings")
 
     const val STATUS_UNACTIVATED = "unactivated"
+    const val STATUS_TRIAL = "trial"
+    const val STATUS_TRIAL_EXPIRED = "trial_expired"
     const val STATUS_ACTIVE = "active"
     const val STATUS_EXPIRED = "expired"
     const val STATUS_BLOCKED = "blocked"
@@ -62,7 +97,6 @@ object LicenseManager {
     const val PAYMENT_OWNER = "BUI HOANG THUAN"
     const val PAYMENT_ACCOUNT = "8856390841"
     const val PAYMENT_BANK = "BIDV - PGD Sông Công"
-    const val SHEET_NAME = "QUẢN LÝ BẢN QUYỀN BQ VOCAPLAY"
 
     private const val PREFS = "bq_license_prefs"
     private const val K_STATUS = "status"
@@ -75,7 +109,21 @@ object LicenseManager {
     private const val K_ACTIVATED = "activated_at"
     private const val K_CHECKED = "last_checked_at"
     private const val K_MSG = "last_message"
+    private const val K_TRIAL_START = "trial_started_at"
+    private const val K_TRIAL_START_MS = "trial_started_at_ms"
+    private const val K_TRIAL_EXP = "trial_expires_at"
+    private const val K_TRIAL_EXP_MS = "trial_expires_at_ms"
+    private const val K_MAX_SEEN_MS = "max_seen_now_ms"
+    private const val K_TRIAL_SYNCED = "trial_synced_with_server"
+    private const val K_LAST_ONLINE_SYNC_MS = "last_online_sync_ms"
     private const val K_FALLBACK_UUID = "fallback_device_uuid"
+
+    private val _stateFlow = MutableStateFlow(LicenseState())
+    val stateFlow: StateFlow<LicenseState> = _stateFlow.asStateFlow()
+
+    private fun fmtMs(ms: Long): String {
+        return SimpleDateFormat("dd/MM/yyyy HH:mm:ss", Locale.getDefault()).format(Date(ms))
+    }
 
     @SuppressLint("HardwareIds")
     fun getDeviceHwid(context: Context): String {
@@ -103,10 +151,29 @@ object LicenseManager {
 
     fun getServerUrl(context: Context): String = DEFAULT_LICENSE_API_URL.trim()
 
-    fun loadState(context: Context): LicenseState {
+    fun ensureTrialInitialized(context: Context) {
         val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        return LicenseState(
-            status = p.getString(K_STATUS, STATUS_UNACTIVATED) ?: STATUS_UNACTIVATED,
+        val now = System.currentTimeMillis()
+        val maxSeen = maxOf(p.getLong(K_MAX_SEEN_MS, 0L), now)
+        val ed = p.edit().putLong(K_MAX_SEEN_MS, maxSeen)
+        if (p.getLong(K_TRIAL_EXP_MS, 0L) <= 0L) {
+            val exp = now + TRIAL_DAYS * 86_400_000L
+            ed.putLong(K_TRIAL_START_MS, now)
+            ed.putString(K_TRIAL_START, fmtMs(now))
+            ed.putLong(K_TRIAL_EXP_MS, exp)
+            ed.putString(K_TRIAL_EXP, fmtMs(exp))
+            if (p.getString(K_STATUS, "").isNullOrBlank() || p.getString(K_STATUS, "") == STATUS_UNACTIVATED) {
+                ed.putString(K_STATUS, STATUS_TRIAL)
+            }
+        }
+        ed.apply()
+    }
+
+    fun loadState(context: Context): LicenseState {
+        ensureTrialInitialized(context)
+        val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val state = LicenseState(
+            status = p.getString(K_STATUS, STATUS_TRIAL) ?: STATUS_TRIAL,
             licenseKey = p.getString(K_KEY, "") ?: "",
             customerName = p.getString(K_NAME, "") ?: "",
             contact = p.getString(K_CONTACT, "") ?: "",
@@ -116,15 +183,29 @@ object LicenseManager {
             activatedAt = p.getString(K_ACTIVATED, "") ?: "",
             lastCheckedAt = p.getString(K_CHECKED, "") ?: "",
             hwid = getDeviceHwid(context),
-            serverUrl = getServerUrl(context),
-            lastMessage = p.getString(K_MSG, "") ?: ""
+            lastMessage = p.getString(K_MSG, "") ?: "",
+            trialStartedAt = p.getString(K_TRIAL_START, "") ?: "",
+            trialStartedAtMs = p.getLong(K_TRIAL_START_MS, 0L),
+            trialExpiresAt = p.getString(K_TRIAL_EXP, "") ?: "",
+            trialExpiresAtMs = p.getLong(K_TRIAL_EXP_MS, 0L),
+            maxSeenNowMs = p.getLong(K_MAX_SEEN_MS, 0L),
+            trialSyncedWithServer = p.getBoolean(K_TRIAL_SYNCED, false)
         )
+        _stateFlow.value = state
+        return state
     }
 
-    private fun saveFromJson(context: Context, json: JSONObject, fallbackKey: String) {
+    fun hasFullAccess(context: Context): Boolean = loadState(context).hasFullAccess
+
+    fun isTabAllowed(context: Context, route: String): Boolean {
+        return route in ALLOWED_EXPIRED_TABS || hasFullAccess(context)
+    }
+
+    private fun saveFromLicenseJson(context: Context, json: JSONObject, fallbackKey: String) {
         val ok = json.optBoolean("ok", false)
-        val status = json.optString("status", if (ok) STATUS_ACTIVE else STATUS_UNACTIVATED)
-        val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+        val status = json.optString("status", if (ok) STATUS_ACTIVE else STATUS_TRIAL)
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val p = prefs.edit()
         p.putString(K_STATUS, status)
         p.putString(K_KEY, json.optString("key", fallbackKey).trim().uppercase())
         if (json.has("customerName")) p.putString(K_NAME, json.optString("customerName"))
@@ -134,15 +215,58 @@ object LicenseManager {
         if (json.has("expiresAtMs")) p.putLong(K_EXPIRES_MS, json.optLong("expiresAtMs", 0L))
         if (json.has("activatedAt")) p.putString(K_ACTIVATED, json.optString("activatedAt"))
         if (json.has("checkedAt")) p.putString(K_CHECKED, json.optString("checkedAt"))
+        val serverNow = json.optLong("serverNowMs", 0L)
+        if (serverNow > 0L) {
+            p.putLong(K_MAX_SEEN_MS, maxOf(prefs.getLong(K_MAX_SEEN_MS, 0L), serverNow, System.currentTimeMillis()))
+        }
         p.putString(K_MSG, json.optString("message", ""))
         p.apply()
+        loadState(context)
+    }
+
+    private fun saveFromTrialJson(context: Context, json: JSONObject) {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val curStatus = prefs.getString(K_STATUS, STATUS_TRIAL) ?: STATUS_TRIAL
+        val p = prefs.edit()
+        val serverNow = json.optLong("serverNowMs", System.currentTimeMillis())
+        val startMs = json.optLong("trialStartedAtMs", prefs.getLong(K_TRIAL_START_MS, serverNow))
+        val expMs = json.optLong("trialExpiresAtMs", prefs.getLong(K_TRIAL_EXP_MS, serverNow + TRIAL_DAYS * 86_400_000L))
+        p.putLong(K_TRIAL_START_MS, startMs)
+        p.putString(K_TRIAL_START, json.optString("trialStartedAt", fmtMs(startMs)))
+        p.putLong(K_TRIAL_EXP_MS, expMs)
+        p.putString(K_TRIAL_EXP, json.optString("trialExpiresAt", fmtMs(expMs)))
+        p.putLong(K_MAX_SEEN_MS, maxOf(prefs.getLong(K_MAX_SEEN_MS, 0L), serverNow, System.currentTimeMillis()))
+        p.putBoolean(K_TRIAL_SYNCED, true)
+        p.putLong(K_LAST_ONLINE_SYNC_MS, System.currentTimeMillis())
+        // Do not overwrite an active paid license
+        if (curStatus != STATUS_ACTIVE) {
+            val expired = json.optString("status") == STATUS_TRIAL_EXPIRED || serverNow > expMs
+            p.putString(K_STATUS, if (expired) STATUS_TRIAL_EXPIRED else STATUS_TRIAL)
+            p.putString(K_MSG, json.optString("message", ""))
+        }
+        p.apply()
+        loadState(context)
     }
 
     fun deactivateLocal(context: Context) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit()
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val startStr = prefs.getString(K_TRIAL_START, "").orEmpty()
+        val startMs = prefs.getLong(K_TRIAL_START_MS, 0L)
+        val expStr = prefs.getString(K_TRIAL_EXP, "").orEmpty()
+        val expMs = prefs.getLong(K_TRIAL_EXP_MS, 0L)
+        val maxSeen = maxOf(prefs.getLong(K_MAX_SEEN_MS, 0L), System.currentTimeMillis())
+        val synced = prefs.getBoolean(K_TRIAL_SYNCED, false)
+        prefs.edit()
             .clear()
+            .putString(K_STATUS, if (expMs > 0L && maxSeen > expMs) STATUS_TRIAL_EXPIRED else STATUS_TRIAL)
+            .putString(K_TRIAL_START, startStr)
+            .putLong(K_TRIAL_START_MS, startMs)
+            .putString(K_TRIAL_EXP, expStr)
+            .putLong(K_TRIAL_EXP_MS, expMs)
+            .putLong(K_MAX_SEEN_MS, maxSeen)
+            .putBoolean(K_TRIAL_SYNCED, synced)
             .apply()
+        loadState(context)
     }
 
     private fun enc(value: String): String = URLEncoder.encode(value, "UTF-8")
@@ -182,34 +306,57 @@ object LicenseManager {
             }
             return body
         }
-        throw IllegalStateException("Quá nhiều lần chuyển hướng từ máy chủ Google Apps Script.")
+        throw IllegalStateException("Quá nhiều lần chuyển hướng từ máy chủ.")
     }
 
     private fun parseResponseJson(raw: String): JSONObject {
         val trimmed = raw.trim()
         if (!trimmed.startsWith("{")) {
-            throw IllegalStateException("Phản hồi không phải JSON. Kiểm tra lại quyền Web App (chọn 'Bất kỳ ai') và URL phải kết thúc bằng '/exec'.")
+            throw IllegalStateException("Máy chủ phản hồi dữ liệu không hợp lệ. Vui lòng thử lại sau!")
         }
         return JSONObject(trimmed)
     }
 
-    suspend fun pingServer(context: Context): Result<String> = withContext(Dispatchers.IO) {
+    /**
+     * Synchronizes trial (anti-reinstall via permanent HWID in Google Sheet "Trials" tab)
+     * or verifies an already-activated license key. Safe to call on app start & resume.
+     */
+    suspend fun syncAccessOnline(context: Context, force: Boolean = false) = withContext(Dispatchers.IO) {
         try {
+            val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            val lastSync = prefs.getLong(K_LAST_ONLINE_SYNC_MS, 0L)
+            if (!force && System.currentTimeMillis() - lastSync < 5 * 60_000L && prefs.getBoolean(K_TRIAL_SYNCED, false)) {
+                loadState(context)
+                return@withContext
+            }
+
+            val cur = loadState(context)
+            if (cur.licenseKey.isNotBlank()) {
+                checkOnline(context)
+                prefs.edit().putLong(K_LAST_ONLINE_SYNC_MS, System.currentTimeMillis()).apply()
+                return@withContext
+            }
+
             val base = getServerUrl(context)
-            if (!base.startsWith("https://")) {
-                return@withContext Result.failure(IllegalArgumentException("Chưa cấu hình URL Google Apps Script (bắt đầu bằng https://...)."))
+            if (!base.startsWith("https://")) return@withContext
+            val url = buildUrl(
+                base,
+                mapOf(
+                    "action" to "trial",
+                    "hwid" to getDeviceHwid(context),
+                    "platform" to "Android ${Build.MODEL}",
+                    "version" to "v${BuildConfig.VERSION_NAME}"
+                )
+            )
+            val json = parseResponseJson(httpGetFollowRedirects(url))
+            val st = json.optString("status", "")
+            // If remote Apps Script is older version without action=trial, keep local 30-day fallback safely
+            if (st == STATUS_TRIAL || st == STATUS_TRIAL_EXPIRED) {
+                saveFromTrialJson(context, json)
             }
-            val raw = httpGetFollowRedirects(buildUrl(base, mapOf("action" to "ping")))
-            val json = parseResponseJson(raw)
-            if (json.optBoolean("ok", false)) {
-                val sheet = json.optString("sheetName", "")
-                val msg = json.optString("message", "Kết nối thành công!")
-                Result.success(if (sheet.isNotBlank()) "$msg (Trang tính: $sheet)" else msg)
-            } else {
-                Result.failure(IllegalStateException(json.optString("message", "Không thể kết nối máy chủ bản quyền.")))
-            }
-        } catch (e: Exception) {
-            Result.failure(e)
+        } catch (_: Exception) {
+            // Keep cached/local trial state when offline
+            loadState(context)
         }
     }
 
@@ -222,9 +369,7 @@ object LicenseManager {
         try {
             val base = getServerUrl(context)
             if (!base.startsWith("https://")) {
-                return@withContext Result.failure(
-                    IllegalArgumentException("Không tìm thấy địa chỉ máy chủ bản quyền.")
-                )
+                return@withContext Result.failure(IllegalArgumentException("Không tìm thấy địa chỉ máy chủ bản quyền."))
             }
             val key = rawKey.trim().uppercase()
             if (key.length < 4) {
@@ -243,16 +388,15 @@ object LicenseManager {
                     "version" to "v${BuildConfig.VERSION_NAME}"
                 )
             )
-            val raw = httpGetFollowRedirects(url)
-            val json = parseResponseJson(raw)
+            val json = parseResponseJson(httpGetFollowRedirects(url))
             val ok = json.optBoolean("ok", false)
             if (ok) {
-                saveFromJson(context, json, key)
+                saveFromLicenseJson(context, json, key)
                 Result.success(loadState(context))
             } else {
                 val status = json.optString("status", "")
                 if (status == STATUS_BLOCKED || status == STATUS_EXPIRED || status == STATUS_WRONG_DEVICE) {
-                    saveFromJson(context, json, key)
+                    saveFromLicenseJson(context, json, key)
                 }
                 Result.failure(IllegalStateException(json.optString("message", "Kích hoạt thất bại.")))
             }
@@ -266,10 +410,16 @@ object LicenseManager {
             val base = getServerUrl(context)
             val cur = loadState(context)
             if (cur.licenseKey.isBlank()) {
-                return@withContext Result.failure(IllegalArgumentException("Chưa có mã key nào được kích hoạt trên thiết bị này."))
+                syncAccessOnline(context, force = true)
+                val refreshed = loadState(context)
+                return@withContext if (refreshed.hasFullAccess) {
+                    Result.success(refreshed)
+                } else {
+                    Result.failure(IllegalStateException("Đã hết 30 ngày dùng thử. Vui lòng nhập mã key để mở khóa!"))
+                }
             }
             if (!base.startsWith("https://")) {
-                return@withContext Result.failure(IllegalArgumentException("Chưa cấu hình URL Google Apps Script (/exec)."))
+                return@withContext Result.failure(IllegalArgumentException("Không tìm thấy địa chỉ máy chủ bản quyền."))
             }
             val url = buildUrl(
                 base,
@@ -281,9 +431,8 @@ object LicenseManager {
                     "version" to "v${BuildConfig.VERSION_NAME}"
                 )
             )
-            val raw = httpGetFollowRedirects(url)
-            val json = parseResponseJson(raw)
-            saveFromJson(context, json, cur.licenseKey)
+            val json = parseResponseJson(httpGetFollowRedirects(url))
+            saveFromLicenseJson(context, json, cur.licenseKey)
             val updated = loadState(context)
             if (json.optBoolean("ok", false)) {
                 Result.success(updated)

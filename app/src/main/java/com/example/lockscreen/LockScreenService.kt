@@ -390,6 +390,9 @@ class LockScreenService : Service() {
 
         /** Immediately renders & applies a fresh lock-screen wallpaper (FLAG_LOCK). */
         fun rotateWallpaperNow(context: Context, reason: String = "manual"): Result<String> {
+            if (!com.example.license.LicenseManager.hasFullAccess(context)) {
+                return Result.failure(IllegalStateException("Đã hết 30 ngày dùng thử. Vui lòng kích hoạt bản quyền!"))
+            }
             if (!LockScreenPrefs.showWord(context) && !LockScreenPrefs.showSentence(context)) {
                 return Result.failure(IllegalStateException("Đang tắt cả Từ vựng lẫn Mẫu câu."))
             }
@@ -628,6 +631,7 @@ class LockScreenService : Service() {
     }
 
     private fun speakCurrentWallpaperAudio(reason: String, force: Boolean) {
+        if (!com.example.license.LicenseManager.hasFullAccess(this)) return
         if (!force && !LockScreenPrefs.isSoundEnabled(this)) return
         val now = System.currentTimeMillis()
         if (!force && now - lastSpeakMs < 2500L) return

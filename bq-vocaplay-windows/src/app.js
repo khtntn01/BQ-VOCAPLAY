@@ -2018,6 +2018,7 @@ If there is only silence or background noise with no clear speech, return exact 
   },
 
   triggerReminderPopup(type, soundSource, customMsg) {
+    if (typeof LicenseManager !== "undefined" && !LicenseManager.hasFullAccess()) return;
     const container = document.getElementById("reminder-popup-container");
     if (!container) return;
     if (type === "sound") {
@@ -2106,6 +2107,12 @@ If there is only silence or background noise with no clear speech, return exact 
     const main = document.getElementById("main-content");
     if (!main) return;
     this.updateTopToolbar();
+    if (typeof this.updateNavLockBadges === "function") this.updateNavLockBadges();
+
+    if (typeof LicenseManager !== "undefined" && !LicenseManager.isTabAllowed(this.state.currentTab)) {
+      main.innerHTML = typeof this.renderTrialExpiredLockView === "function" ? this.renderTrialExpiredLockView() : "";
+      return;
+    }
 
     switch (this.state.currentTab) {
       case "home":
@@ -9554,4 +9561,8 @@ Object.assign(App, {
 // ============================================================================
 window.addEventListener("DOMContentLoaded", () => {
   App.init();
+  if (typeof LicenseManager !== "undefined") {
+    LicenseManager.loadState();
+    LicenseManager.syncAccessOnline();
+  }
 });

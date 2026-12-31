@@ -78,6 +78,30 @@ Tất cả thao tác nằm ngay trong menu **`🔑 Bản quyền BQ VocaPlay`**:
 
 ---
 
+## 7. Dùng thử 30 ngày chống gỡ cài lại (Tab `Trials` — Mới từ v4.23.0)
+
+Phiên bản `v4.23.0` bổ sung cơ chế **dùng thử 30 ngày gắn theo mã máy `HWID`** trên trang tính thứ 2 tự động tạo tên là **`Trials`**:
+
+| Cột | Tiêu đề | Ý nghĩa |
+| :---: | :--- | :--- |
+| **A** | `Mã máy (HWID)` | Định danh ổn định của thiết bị (`BQ-AND-...` giữ nguyên ngay cả khi gỡ app cài lại trên Android 8+) |
+| **B** | `Ngày bắt đầu dùng thử` | Ghi 1 lần duy nhất ở lần mở đầu tiên |
+| **C** | `Hết hạn dùng thử` | Tự tính `+30 ngày` theo giờ máy chủ Google (`Asia/Ho_Chi_Minh`) |
+| **D** | `Số ngày còn lại` | Tự cập nhật mỗi lần kiểm tra |
+| **E** | `Nền tảng` | Thiết bị Android / Windows / Web |
+| **F** | `Phiên bản` | Phiên bản ứng dụng |
+| **G** | `Lần cuối kiểm tra` | Mốc kiểm tra gần nhất |
+
+### Cách cập nhật Google Apps Script đang chạy (BẮT BUỘC 1 lần!)
+1. Mở Google Sheet **`QUẢN LÝ BẢN QUYỀN BQ VOCAPLAY`** → **`Tiện ích mở rộng` → `Apps Script`**.
+2. Thay toàn bộ nội dung `Code.gs` bằng bản mới nhất từ [`google-apps-script/Code.gs`](google-apps-script/Code.gs) → **Lưu (`Ctrl+S`)**.
+3. Bấm **`Triển khai` → `Quản lý bản triển khai` → biểu tượng bút chì (Chỉnh sửa) → mục `Phiên bản` chọn `Phiên bản mới` → bấm `Triển khai`**.
+   - **URL `/exec` cũ giữ nguyên không thay đổi!**
+4. Hết 30 ngày chưa kích hoạt bản quyền, app sẽ tự khóa toàn bộ chức năng khác và **chỉ cho phép dùng menu `Ngữ pháp` và `Chat AI`** (kèm `Cài đặt` để nhập key kích hoạt).
+5. Muốn cấp lại 30 ngày dùng thử cho 1 máy cụ thể: mở tab **`Trials`**, chọn dòng chứa HWID đó → menu **`🔑 Bản quyền BQ VocaPlay` → `🔄 Reset dùng thử (trong tab Trials)`**.
+
+---
+
 ## 6. Lưu ý bảo mật & giới hạn
 
 - **Không chia sẻ công khai link Google Sheet**, chỉ dùng URL Web App `/exec`.

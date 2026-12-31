@@ -24,18 +24,106 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import kotlinx.coroutines.launch
+
+@Composable
+fun TrialExpiredLockScreen(
+    licenseState: LicenseState,
+    onOpenSettings: () -> Unit,
+    onOpenGrammar: () -> Unit,
+    onOpenAi: () -> Unit
+) {
+    val isTrialOver = licenseState.effectiveStatus == LicenseManager.STATUS_TRIAL_EXPIRED
+    val title = if (isTrialOver) "Đã hết 30 ngày dùng thử" else "Tính năng đang bị khóa bản quyền"
+    val description = if (isTrialOver) {
+        val exp = if (licenseState.trialExpiresAt.isNotBlank()) " (hết hạn: ${licenseState.trialExpiresAt})" else ""
+        "Thiết bị này đã dùng hết 30 ngày dùng thử miễn phí$exp. Khi chưa kích hoạt bản quyền, bạn vẫn sử dụng miễn phí menu Ngữ pháp và Chat AI."
+    } else {
+        "Bản quyền trên thiết bị này hiện không còn hiệu lực. Bạn vẫn có thể sử dụng miễn phí menu Ngữ pháp và Chat AI."
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(20.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("trial_expired_lock_card"),
+            shape = RoundedCornerShape(22.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            border = BorderStroke(1.5.dp, Color(0xFFD32F2F).copy(alpha = 0.45f)),
+            elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text("🔒", fontSize = 52.sp)
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Black,
+                    color = Color(0xFFB71C1C),
+                    textAlign = TextAlign.Center
+                )
+                Text(
+                    text = description,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
+                )
+                Button(
+                    onClick = onOpenSettings,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text("🔑 Kích hoạt bản quyền (Mở Cài đặt)", fontWeight = FontWeight.Bold)
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    FilledTonalButton(
+                        onClick = onOpenGrammar,
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text("📝 Ngữ pháp", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    }
+                    FilledTonalButton(
+                        onClick = onOpenAi,
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text("🤖 Chat AI", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    }
+                }
+            }
+        }
+    }
+}
 
 @Composable
 fun LicenseSettingsCard() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    var state by remember { mutableStateOf(LicenseManager.loadState(context)) }
-    var keyInput by remember { mutableStateOf(state.licenseKey) }
-    var nameInput by remember { mutableStateOf(state.customerName) }
-    var contactInput by remember { mutableStateOf(state.contact) }
+    LaunchedEffect(Unit) {
+        LicenseManager.loadState(context)
+    }
+    val state by LicenseManager.stateFlow.collectAsStateWithLifecycle()
+
+    var keyInput by remember(state.licenseKey) { mutableStateOf(state.licenseKey) }
+    var nameInput by remember(state.customerName) { mutableStateOf(state.customerName) }
+    var contactInput by remember(state.contact) { mutableStateOf(state.contact) }
 
     var showDeactivateDialog by remember { mutableStateOf(false) }
     var isBusy by remember { mutableStateOf(false) }
@@ -49,12 +137,21 @@ fun LicenseSettingsCard() {
     }
 
     val effectiveStatus = state.effectiveStatus
+    val daysLeft = state.trialDaysRemaining
     val (badgeLabel, badgeBg, badgeFg) = when (effectiveStatus) {
         LicenseManager.STATUS_ACTIVE -> Triple("✅ Đã kích hoạt", Color(0xFFE8F5E9), Color(0xFF1B5E20))
+        LicenseManager.STATUS_TRIAL -> Triple("🎁 Dùng thử ($daysLeft ngày)", Color(0xFFE3F2FD), Color(0xFF0D47A1))
+        LicenseManager.STATUS_TRIAL_EXPIRED -> Triple("🔒 Hết 30 ngày dùng thử", Color(0xFFFFEBEE), Color(0xFFB71C1C))
         LicenseManager.STATUS_EXPIRED -> Triple("⏰ Đã hết hạn", Color(0xFFFFF3E0), Color(0xFFE65100))
         LicenseManager.STATUS_BLOCKED -> Triple("⛔ Bị khóa", Color(0xFFFFEBEE), Color(0xFFB71C1C))
         LicenseManager.STATUS_WRONG_DEVICE -> Triple("⚠️ Sai thiết bị", Color(0xFFFFF8E1), Color(0xFFE65100))
-        else -> Triple("Chưa kích hoạt", MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer)
+        else -> Triple("🎁 Dùng thử ($daysLeft ngày)", Color(0xFFE3F2FD), Color(0xFF0D47A1))
+    }
+
+    val borderColor = if (state.hasFullAccess) {
+        MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)
+    } else {
+        Color(0xFFD32F2F).copy(alpha = 0.55f)
     }
 
     Card(
@@ -63,7 +160,7 @@ fun LicenseSettingsCard() {
             .testTag("license_settings_card"),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)),
-        border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f))
+        border = BorderStroke(1.5.dp, borderColor)
     ) {
         Column(
             modifier = Modifier
@@ -71,7 +168,6 @@ fun LicenseSettingsCard() {
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Header + Status Badge
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -86,7 +182,7 @@ fun LicenseSettingsCard() {
                     Column {
                         Text("Thông tin & Kích hoạt bản quyền", fontWeight = FontWeight.Black, style = MaterialTheme.typography.titleMedium)
                         Text(
-                            "BQ VocaPlay • Bản quyền chính hãng theo mã máy",
+                            "Dùng thử 30 ngày • Hết hạn chỉ mở Ngữ pháp & Chat AI",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -105,7 +201,7 @@ fun LicenseSettingsCard() {
 
             HorizontalDivider()
 
-            // License Info Box
+            // License / Trial Info Box
             Surface(
                 shape = RoundedCornerShape(12.dp),
                 color = MaterialTheme.colorScheme.surface,
@@ -126,7 +222,7 @@ fun LicenseSettingsCard() {
                         Column(modifier = Modifier.weight(1f)) {
                             Text("Mã máy của bạn (HWID):", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text(
-                                text = state.hwid,
+                                text = state.hwid.ifBlank { LicenseManager.getDeviceHwid(context) },
                                 style = MaterialTheme.typography.bodySmall,
                                 fontFamily = FontFamily.Monospace,
                                 fontWeight = FontWeight.Bold,
@@ -134,12 +230,30 @@ fun LicenseSettingsCard() {
                             )
                         }
                         FilledTonalButton(
-                            onClick = { copyToClipboard("mã máy (HWID)", state.hwid) },
+                            onClick = { copyToClipboard("mã máy (HWID)", state.hwid.ifBlank { LicenseManager.getDeviceHwid(context) }) },
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                             shape = RoundedCornerShape(8.dp)
                         ) {
                             Text("📋 Sao chép", fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         }
+                    }
+
+                    if (state.licenseKey.isBlank() && state.trialExpiresAt.isNotBlank()) {
+                        HorizontalDivider(modifier = Modifier.padding(vertical = 3.dp))
+                        val trialLine = if (effectiveStatus == LicenseManager.STATUS_TRIAL) {
+                            "Còn $daysLeft/30 ngày (đến ${state.trialExpiresAt})"
+                        } else {
+                            "Đã hết hạn ngày ${state.trialExpiresAt}"
+                        }
+                        Text("• Dùng thử: $trialLine", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = badgeFg)
+                        if (state.trialStartedAt.isNotBlank()) {
+                            Text("• Bắt đầu dùng thử: ${state.trialStartedAt}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Text(
+                            "• Khi hết 30 ngày chưa kích hoạt: chỉ dùng được menu Ngữ pháp và Chat AI.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
 
                     if (state.licenseKey.isNotBlank()) {
@@ -203,11 +317,7 @@ fun LicenseSettingsCard() {
                         scope.launch {
                             val res = LicenseManager.activateOnline(context, keyInput, nameInput, contactInput)
                             isBusy = false
-                            state = LicenseManager.loadState(context)
                             res.onSuccess {
-                                keyInput = it.licenseKey
-                                nameInput = it.customerName
-                                contactInput = it.contact
                                 feedbackIsError = false
                                 feedbackText = "✅ ${it.lastMessage.ifBlank { "Kích hoạt bản quyền thành công!" }}"
                                 Toast.makeText(context, "✅ Kích hoạt bản quyền thành công!", Toast.LENGTH_LONG).show()
@@ -224,30 +334,27 @@ fun LicenseSettingsCard() {
                     Text(if (isBusy) "Đang xử lý..." else "🔑 Kích hoạt bản quyền", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
 
-                if (state.licenseKey.isNotBlank()) {
-                    OutlinedButton(
-                        onClick = {
-                            isBusy = true
-                            feedbackText = null
-                            scope.launch {
-                                val res = LicenseManager.checkOnline(context)
-                                isBusy = false
-                                state = LicenseManager.loadState(context)
-                                res.onSuccess {
-                                    feedbackIsError = false
-                                    feedbackText = "✅ ${it.lastMessage.ifBlank { "Bản quyền hợp lệ!" }}"
-                                }.onFailure { err ->
-                                    feedbackIsError = true
-                                    feedbackText = "⚠️ ${err.localizedMessage ?: "Không kiểm tra được."}"
-                                }
+                OutlinedButton(
+                    onClick = {
+                        isBusy = true
+                        feedbackText = null
+                        scope.launch {
+                            val res = LicenseManager.checkOnline(context)
+                            isBusy = false
+                            res.onSuccess {
+                                feedbackIsError = false
+                                feedbackText = "✅ ${it.lastMessage.ifBlank { "Trạng thái hợp lệ!" }}"
+                            }.onFailure { err ->
+                                feedbackIsError = true
+                                feedbackText = "⚠️ ${err.localizedMessage ?: "Không kiểm tra được."}"
                             }
-                        },
-                        enabled = !isBusy,
-                        modifier = Modifier.weight(0.9f),
-                        shape = RoundedCornerShape(10.dp)
-                    ) {
-                        Text("🔄 Kiểm tra", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    }
+                        }
+                    },
+                    enabled = !isBusy,
+                    modifier = Modifier.weight(0.9f),
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Text("🔄 Kiểm tra", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
             }
 
@@ -277,7 +384,7 @@ fun LicenseSettingsCard() {
                 }
             }
 
-            // Always-Visible VietQR Payment Card with Copy buttons for Account Number & Bank Name
+            // Always-Visible VietQR Payment Card with Copy buttons
             Surface(
                 shape = RoundedCornerShape(14.dp),
                 color = MaterialTheme.colorScheme.surface,
@@ -316,16 +423,15 @@ fun LicenseSettingsCard() {
                             .padding(6.dp)
                     )
 
-                    val transferNote = "BQVP ${state.hwid}"
+                    val curHwid = state.hwid.ifBlank { LicenseManager.getDeviceHwid(context) }
+                    val transferNote = "BQVP $curHwid"
 
-                    // Account Holder
                     Text(
                         text = "Chủ tài khoản: ${LicenseManager.PAYMENT_OWNER}",
                         fontWeight = FontWeight.Black,
                         style = MaterialTheme.typography.bodyMedium
                     )
 
-                    // Bank Name Row + Copy
                     Surface(
                         shape = RoundedCornerShape(10.dp),
                         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
@@ -350,7 +456,6 @@ fun LicenseSettingsCard() {
                         }
                     }
 
-                    // Account Number Row + Copy
                     Surface(
                         shape = RoundedCornerShape(10.dp),
                         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
@@ -381,7 +486,6 @@ fun LicenseSettingsCard() {
                         }
                     }
 
-                    // Transfer Note Row + Copy
                     Surface(
                         shape = RoundedCornerShape(10.dp),
                         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
@@ -420,14 +524,12 @@ fun LicenseSettingsCard() {
             onDismissRequest = { showDeactivateDialog = false },
             title = { Text("Gỡ key khỏi thiết bị?", fontWeight = FontWeight.Bold) },
             text = {
-                Text("Thao tác này chỉ xóa thông tin bản quyền lưu trên máy này. Muốn chuyển sang máy khác, vui lòng liên hệ tác giả để Reset mã máy (HWID).")
+                Text("Thao tác này không đặt lại 30 ngày dùng thử. Muốn chuyển key sang máy khác, vui lòng liên hệ tác giả để Reset mã máy (HWID).")
             },
             confirmButton = {
                 Button(
                     onClick = {
                         LicenseManager.deactivateLocal(context)
-                        state = LicenseManager.loadState(context)
-                        keyInput = ""
                         feedbackText = "ℹ️ Đã gỡ mã key khỏi thiết bị này."
                         feedbackIsError = false
                         showDeactivateDialog = false
