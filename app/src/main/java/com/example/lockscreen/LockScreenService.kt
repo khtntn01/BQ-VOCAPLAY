@@ -10,10 +10,15 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ServiceInfo
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
 import android.os.SystemClock
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.example.MainActivity
@@ -62,6 +67,9 @@ object LockScreenPrefs {
     const val KEY_ENABLED = "lock_screen_enabled"
     const val KEY_SHOW_WORD = "lock_screen_show_word"
     const val KEY_SHOW_SENTENCE = "lock_screen_show_sentence"
+    const val KEY_SOUND_ENABLED = "lock_screen_sound_enabled"
+    const val KEY_CURRENT_WORD_SPOKEN = "lock_screen_current_word_spoken"
+    const val KEY_CURRENT_SENTENCE_SPOKEN = "lock_screen_current_sentence_spoken"
     const val KEY_LAST_EVENT_LOG = "lock_screen_last_event_log"
     const val KEY_LAST_PREVIEW_SUMMARY = "lock_screen_last_preview_summary"
 
@@ -78,6 +86,33 @@ object LockScreenPrefs {
     fun showSentence(context: Context): Boolean {
         return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .getBoolean(KEY_SHOW_SENTENCE, true)
+    }
+
+    fun isSoundEnabled(context: Context): Boolean {
+        return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getBoolean(KEY_SOUND_ENABLED, false)
+    }
+
+    fun setSoundEnabled(context: Context, enabled: Boolean) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_SOUND_ENABLED, enabled)
+            .apply()
+    }
+
+    fun setCurrentSpokenPair(context: Context, wordText: String, sentenceText: String) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_CURRENT_WORD_SPOKEN, wordText.trim())
+            .putString(KEY_CURRENT_SENTENCE_SPOKEN, sentenceText.trim())
+            .apply()
+    }
+
+    fun getCurrentSpokenPair(context: Context): Pair<String, String> {
+        val p = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val w = p.getString(KEY_CURRENT_WORD_SPOKEN, "").orEmpty().trim()
+        val s = p.getString(KEY_CURRENT_SENTENCE_SPOKEN, "").orEmpty().trim()
+        return Pair(w, s)
     }
 
     fun writeLog(context: Context, message: String) {
@@ -292,21 +327,44 @@ class LockScreenService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var screenReceiver: BroadcastReceiver? = null
     private var lastRotateMs: Long = 0L
+    private var lastSpeakMs: Long = 0L
+
+    @Volatile
+    private var ttsReady: Boolean = false
+    private var tts: TextToSpeech? = null
+    private var pendingSpeakPair: Pair<String, String>? = null
+    private var audioFocusRequest: AudioFocusRequest? = null
+    private var activeSpeakWakeLock: PowerManager.WakeLock? = null
 
     companion object {
         private const val SERVICE_CHANNEL_ID = "lock_screen_service_channel"
         private const val SERVICE_NOTIF_ID = 3101
         const val CARD_NOTIF_ID = 3102
+        const val ACTION_TEST_SPEAK = "com.example.lockscreen.ACTION_TEST_SPEAK"
+        const val EXTRA_SKIP_INITIAL_ROTATE = "skip_initial_rotate"
 
         @Volatile
         var isRunning: Boolean = false
 
-        fun start(context: Context) {
+        fun start(context: Context, skipInitialRotate: Boolean = false) {
             try {
-                val intent = Intent(context, LockScreenService::class.java)
+                val intent = Intent(context, LockScreenService::class.java).apply {
+                    putExtra(EXTRA_SKIP_INITIAL_ROTATE, skipInitialRotate)
+                }
                 ContextCompat.startForegroundService(context, intent)
             } catch (e: Exception) {
                 LockScreenPrefs.writeLog(context, "Lỗi startForegroundService: ${e.javaClass.simpleName}: ${e.message}")
+            }
+        }
+
+        fun speakPreviewNow(context: Context) {
+            try {
+                val intent = Intent(context, LockScreenService::class.java).apply {
+                    action = ACTION_TEST_SPEAK
+                }
+                ContextCompat.startForegroundService(context, intent)
+            } catch (e: Exception) {
+                LockScreenPrefs.writeLog(context, "Lỗi phát thử âm thanh: ${e.message}")
             }
         }
 
@@ -338,6 +396,9 @@ class LockScreenService : Service() {
             val (w, s) = LockScreenPrefs.pickRandomPair(context)
             val res = LockScreenWallpaperRenderer.applyLockScreenWallpaper(context, w, s)
             res.onSuccess { summary ->
+                val wordSpoken = w?.word.orEmpty()
+                val sentSpoken = s?.let { it.spokenText.ifBlank { it.structure } }.orEmpty()
+                LockScreenPrefs.setCurrentSpokenPair(context, wordSpoken, sentSpoken)
                 LockScreenPrefs.setLastSummary(context, summary)
                 LockScreenPrefs.writeLog(context, "Đã cập nhật ảnh nền khóa ($reason): $summary")
             }.onFailure { err ->
@@ -357,6 +418,9 @@ class LockScreenService : Service() {
             (getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager)?.cancel(CARD_NOTIF_ID)
         } catch (_: Exception) {}
         registerScreenReceiver()
+        if (LockScreenPrefs.isSoundEnabled(this)) {
+            ensureTtsInitialized()
+        }
         LockScreenPrefs.writeLog(this, "Đã bật đổi ảnh nền màn hình khóa tự động.")
     }
 
@@ -370,9 +434,17 @@ class LockScreenService : Service() {
         if (screenReceiver == null) {
             registerScreenReceiver()
         }
-        // Apply immediately when started if enabled
+        if (intent?.action == ACTION_TEST_SPEAK) {
+            speakCurrentWallpaperAudio(reason = "nghe thử", force = true)
+            return START_STICKY
+        }
+        if (LockScreenPrefs.isSoundEnabled(this)) {
+            ensureTtsInitialized()
+        }
+        // Apply immediately when started if enabled (avoid double-rotate when Settings explicitly triggers applyNow)
+        val skipInitial = intent?.getBooleanExtra(EXTRA_SKIP_INITIAL_ROTATE, false) == true
         val forceRotate = intent?.getBooleanExtra("rotate_now", false) == true
-        if (forceRotate || LockScreenPrefs.getLastSummary(this).isBlank()) {
+        if (forceRotate || (!skipInitial && LockScreenPrefs.getLastSummary(this).isBlank())) {
             scope.launch { rotateWallpaperSafely("khởi động") }
         }
         return START_STICKY
@@ -405,6 +477,12 @@ class LockScreenService : Service() {
             screenReceiver?.let { unregisterReceiver(it) }
         } catch (_: Exception) {}
         screenReceiver = null
+        stopSpeakingAndRelease()
+        try {
+            tts?.shutdown()
+        } catch (_: Exception) {}
+        tts = null
+        ttsReady = false
         scope.cancel()
         super.onDestroy()
     }
@@ -446,11 +524,12 @@ class LockScreenService : Service() {
             else -> "Tạm tắt"
         }
 
+        val soundSuffix = if (LockScreenPrefs.isSoundEnabled(this)) " • 🔊 Âm thanh BẬT" else ""
         // VISIBILITY_SECRET: does NOT appear on the lock screen at all!
         val notif = NotificationCompat.Builder(this, SERVICE_CHANNEL_ID)
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentTitle("BQ VocaPlay • Ảnh nền màn hình khóa")
-            .setContentText("Đang tự cập nhật: $modeText (không pop-up)")
+            .setContentText("Đang tự cập nhật: $modeText$soundSuffix (không pop-up)")
             .setOngoing(true)
             .setSilent(true)
             .setPriority(NotificationCompat.PRIORITY_MIN)
@@ -475,13 +554,22 @@ class LockScreenService : Service() {
     private fun registerScreenReceiver() {
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
-                if (intent.action == Intent.ACTION_SCREEN_OFF) {
-                    rotateWallpaperSafely("tắt màn hình")
+                when (intent.action) {
+                    Intent.ACTION_SCREEN_OFF -> {
+                        stopSpeakingAndRelease()
+                        rotateWallpaperSafely("tắt màn hình")
+                    }
+                    Intent.ACTION_SCREEN_ON -> {
+                        if (LockScreenPrefs.isSoundEnabled(this@LockScreenService)) {
+                            speakCurrentWallpaperAudio(reason = "bật sáng màn hình", force = false)
+                        }
+                    }
                 }
             }
         }
         val filter = IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_OFF)
+            addAction(Intent.ACTION_SCREEN_ON)
         }
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -493,6 +581,136 @@ class LockScreenService : Service() {
         } catch (e: Exception) {
             LockScreenPrefs.writeLog(this, "Lỗi registerReceiver: ${e.message}")
         }
+    }
+
+    private fun ensureTtsInitialized() {
+        if (tts != null) return
+        try {
+            tts = TextToSpeech(this) { status ->
+                if (status == TextToSpeech.SUCCESS) {
+                    try {
+                        tts?.language = Locale.US
+                        tts?.setSpeechRate(0.90f)
+                        tts?.setAudioAttributes(
+                            AudioAttributes.Builder()
+                                .setUsage(AudioAttributes.USAGE_MEDIA)
+                                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                                .build()
+                        )
+                        tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                            override fun onStart(utteranceId: String?) {}
+                            override fun onDone(utteranceId: String?) {
+                                if (utteranceId == "BQ_LOCK_END") {
+                                    abandonFocusAndReleaseWakeLock()
+                                }
+                            }
+                            @Deprecated("Deprecated in Java")
+                            override fun onError(utteranceId: String?) {
+                                abandonFocusAndReleaseWakeLock()
+                            }
+                        })
+                        ttsReady = true
+                        pendingSpeakPair?.let { (w, s) ->
+                            pendingSpeakPair = null
+                            executeSpeak(w, s, "chờ khởi tạo TTS")
+                        }
+                    } catch (e: Exception) {
+                        LockScreenPrefs.writeLog(this, "Lỗi cấu hình TTS: ${e.message}")
+                    }
+                } else {
+                    ttsReady = false
+                    LockScreenPrefs.writeLog(this, "Không thể khởi tạo TextToSpeech (mã $status).")
+                }
+            }
+        } catch (e: Exception) {
+            LockScreenPrefs.writeLog(this, "Lỗi khởi tạo TTS: ${e.message}")
+        }
+    }
+
+    private fun speakCurrentWallpaperAudio(reason: String, force: Boolean) {
+        if (!force && !LockScreenPrefs.isSoundEnabled(this)) return
+        val now = System.currentTimeMillis()
+        if (!force && now - lastSpeakMs < 2500L) return
+        lastSpeakMs = now
+
+        val am = getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+        if (am != null && am.getStreamVolume(AudioManager.STREAM_MUSIC) == 0) {
+            LockScreenPrefs.writeLog(this, "Âm lượng đa phương tiện đang tắt (0), bỏ qua đọc.")
+            return
+        }
+
+        val (wordText, sentText) = LockScreenPrefs.getCurrentSpokenPair(this)
+        val wantW = if (LockScreenPrefs.showWord(this)) wordText else ""
+        val wantS = if (LockScreenPrefs.showSentence(this)) sentText else ""
+        if (wantW.isBlank() && wantS.isBlank()) {
+            LockScreenPrefs.writeLog(this, "Chưa có nội dung tiếng Anh để đọc ($reason).")
+            return
+        }
+
+        ensureTtsInitialized()
+        if (!ttsReady) {
+            pendingSpeakPair = Pair(wantW, wantS)
+            return
+        }
+        executeSpeak(wantW, wantS, reason)
+    }
+
+    private fun executeSpeak(wordText: String, sentText: String, reason: String) {
+        val engine = tts ?: return
+        try {
+            stopSpeakingAndRelease()
+            val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
+            activeSpeakWakeLock = pm?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "BQVocaPlay:LockSpeak")?.apply {
+                acquire(9000L)
+            }
+            val am = getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && am != null) {
+                val req = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+                    .setAudioAttributes(
+                        AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_MEDIA)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                            .build()
+                    )
+                    .build()
+                audioFocusRequest = req
+                am.requestAudioFocus(req)
+            }
+
+            if (wordText.isNotBlank() && sentText.isNotBlank()) {
+                engine.speak(wordText, TextToSpeech.QUEUE_FLUSH, null, "BQ_LOCK_WORD")
+                engine.playSilentUtterance(550L, TextToSpeech.QUEUE_ADD, "BQ_LOCK_GAP")
+                engine.speak(sentText, TextToSpeech.QUEUE_ADD, null, "BQ_LOCK_END")
+            } else if (wordText.isNotBlank()) {
+                engine.speak(wordText, TextToSpeech.QUEUE_FLUSH, null, "BQ_LOCK_END")
+            } else if (sentText.isNotBlank()) {
+                engine.speak(sentText, TextToSpeech.QUEUE_FLUSH, null, "BQ_LOCK_END")
+            }
+            val label = listOf(wordText, sentText).filter { it.isNotBlank() }.joinToString(" • ")
+            LockScreenPrefs.writeLog(this, "🔊 Đã đọc ($reason): $label")
+        } catch (e: Exception) {
+            abandonFocusAndReleaseWakeLock()
+            LockScreenPrefs.writeLog(this, "Lỗi đọc âm thanh: ${e.message}")
+        }
+    }
+
+    private fun stopSpeakingAndRelease() {
+        try { tts?.stop() } catch (_: Exception) {}
+        abandonFocusAndReleaseWakeLock()
+    }
+
+    private fun abandonFocusAndReleaseWakeLock() {
+        try {
+            val am = getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                audioFocusRequest?.let { am?.abandonAudioFocusRequest(it) }
+            }
+        } catch (_: Exception) {}
+        audioFocusRequest = null
+        try {
+            if (activeSpeakWakeLock?.isHeld == true) activeSpeakWakeLock?.release()
+        } catch (_: Exception) {}
+        activeSpeakWakeLock = null
     }
 
     private fun rotateWallpaperSafely(reason: String) {

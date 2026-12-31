@@ -7,7 +7,6 @@ import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -22,6 +21,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
@@ -36,12 +36,8 @@ fun LicenseSettingsCard() {
     var keyInput by remember { mutableStateOf(state.licenseKey) }
     var nameInput by remember { mutableStateOf(state.customerName) }
     var contactInput by remember { mutableStateOf(state.contact) }
-    var serverUrlInput by remember { mutableStateOf(state.serverUrl) }
 
-    var showQr by remember { mutableStateOf(false) }
-    var showServerConfig by remember { mutableStateOf(state.serverUrl.isBlank()) }
     var showDeactivateDialog by remember { mutableStateOf(false) }
-
     var isBusy by remember { mutableStateOf(false) }
     var feedbackText by remember { mutableStateOf<String?>(null) }
     var feedbackIsError by remember { mutableStateOf(false) }
@@ -88,9 +84,9 @@ fun LicenseSettingsCard() {
                 ) {
                     Text("🔐", fontSize = 26.sp)
                     Column {
-                        Text("Thông tin bản quyền & Kích hoạt", fontWeight = FontWeight.Black, style = MaterialTheme.typography.titleMedium)
+                        Text("Thông tin & Kích hoạt bản quyền", fontWeight = FontWeight.Black, style = MaterialTheme.typography.titleMedium)
                         Text(
-                            "Quản lý key qua Google Sheet • Gắn theo mã máy (HWID)",
+                            "BQ VocaPlay • Bản quyền chính hãng theo mã máy",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -121,7 +117,7 @@ fun LicenseSettingsCard() {
                     verticalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
                     Text("• Ứng dụng: BQ VocaPlay (Android)", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
-                    Text("• Tác giả / Chủ tài khoản: ${LicenseManager.PAYMENT_OWNER}", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                    Text("• Tác giả / Chủ bản quyền: ${LicenseManager.PAYMENT_OWNER}", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -281,145 +277,136 @@ fun LicenseSettingsCard() {
                 }
             }
 
-            // Expandable VietQR Payment Section
+            // Always-Visible VietQR Payment Card with Copy buttons for Account Number & Bank Name
             Surface(
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(14.dp),
                 color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    Row(
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = "💳 Thanh toán & Nhận key bản quyền",
+                        fontWeight = FontWeight.Black,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        textAlign = TextAlign.Center
+                    )
+                    Text(
+                        text = "Quét mã VietQR hoặc sao chép thông tin chuyển khoản bên dưới:",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
+                    )
+
+                    Image(
+                        painter = painterResource(id = R.drawable.license_qr_bidv),
+                        contentDescription = "Mã VietQR BIDV thanh toán bản quyền BQ VocaPlay",
+                        contentScale = ContentScale.Fit,
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { showQr = !showQr }
-                            .padding(12.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                            .fillMaxWidth(0.76f)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(Color.White)
+                            .padding(6.dp)
+                    )
+
+                    val transferNote = "BQVP ${state.hwid}"
+
+                    // Account Holder
+                    Text(
+                        text = "Chủ tài khoản: ${LicenseManager.PAYMENT_OWNER}",
+                        fontWeight = FontWeight.Black,
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+
+                    // Bank Name Row + Copy
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("💳 Thanh toán & Nhận key (VietQR BIDV)", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
-                        Text(if (showQr) "▲ Ẩn" else "▼ Xem mã QR", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-                    }
-                    if (showQr) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Image(
-                                painter = painterResource(id = R.drawable.license_qr_bidv),
-                                contentDescription = "Mã VietQR BIDV thanh toán bản quyền BQ VocaPlay",
-                                contentScale = ContentScale.Fit,
-                                modifier = Modifier
-                                    .fillMaxWidth(0.78f)
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(Color.White)
-                                    .padding(6.dp)
-                            )
-                            Text(LicenseManager.PAYMENT_OWNER, fontWeight = FontWeight.Black, style = MaterialTheme.typography.titleSmall)
-                            Text("STK: ${LicenseManager.PAYMENT_ACCOUNT} • ${LicenseManager.PAYMENT_BANK}", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
-                            val transferNote = "BQVP ${state.hwid}"
-                            Text("Nội dung CK gợi ý: $transferNote", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                FilledTonalButton(
-                                    onClick = { copyToClipboard("số tài khoản BIDV", LicenseManager.PAYMENT_ACCOUNT) },
-                                    modifier = Modifier.weight(1f),
-                                    shape = RoundedCornerShape(8.dp)
-                                ) {
-                                    Text("📋 Sao chép STK", fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                }
-                                OutlinedButton(
-                                    onClick = { copyToClipboard("nội dung chuyển khoản", transferNote) },
-                                    modifier = Modifier.weight(1f),
-                                    shape = RoundedCornerShape(8.dp)
-                                ) {
-                                    Text("📋 Chép nội dung CK", fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Ngân hàng:", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(LicenseManager.PAYMENT_BANK, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodySmall)
+                            }
+                            FilledTonalButton(
+                                onClick = { copyToClipboard("tên ngân hàng", LicenseManager.PAYMENT_BANK) },
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                shape = RoundedCornerShape(8.dp)
+                            ) {
+                                Text("📋 Chép NH", fontSize = 11.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
-                }
-            }
 
-            // Expandable Google Apps Script Server Config
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { showServerConfig = !showServerConfig }
-                            .padding(12.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                    // Account Number Row + Copy
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("⚙️ Cấu hình máy chủ Google Sheet", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
-                        Text(if (showServerConfig) "▲ Ẩn" else "▼ Mở", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-                    }
-                    if (showServerConfig) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                "Dán URL Web App (đuôi /exec) đã triển khai từ Google Sheet \"${LicenseManager.SHEET_NAME}\":",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            OutlinedTextField(
-                                value = serverUrlInput,
-                                onValueChange = { serverUrlInput = it.trim() },
-                                label = { Text("URL Google Apps Script (/exec)") },
-                                placeholder = { Text("https://script.google.com/macros/s/.../exec") },
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(10.dp)
-                            )
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Button(
-                                    onClick = {
-                                        LicenseManager.saveServerUrl(context, serverUrlInput)
-                                        state = LicenseManager.loadState(context)
-                                        feedbackIsError = false
-                                        feedbackText = "✅ Đã lưu URL máy chủ Google Sheet!"
-                                        Toast.makeText(context, "Đã lưu URL máy chủ!", Toast.LENGTH_SHORT).show()
-                                    },
-                                    modifier = Modifier.weight(1f),
-                                    shape = RoundedCornerShape(8.dp)
-                                ) {
-                                    Text("💾 Lưu URL", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                                }
-                                OutlinedButton(
-                                    onClick = {
-                                        LicenseManager.saveServerUrl(context, serverUrlInput)
-                                        state = LicenseManager.loadState(context)
-                                        isBusy = true
-                                        scope.launch {
-                                            val res = LicenseManager.pingServer(context)
-                                            isBusy = false
-                                            res.onSuccess { msg ->
-                                                feedbackIsError = false
-                                                feedbackText = "✅ $msg"
-                                            }.onFailure { err ->
-                                                feedbackIsError = true
-                                                feedbackText = "❌ ${err.localizedMessage ?: "Lỗi kết nối."}"
-                                            }
-                                        }
-                                    },
-                                    enabled = !isBusy && serverUrlInput.startsWith("https://"),
-                                    modifier = Modifier.weight(1f),
-                                    shape = RoundedCornerShape(8.dp)
-                                ) {
-                                    Text("📡 Kiểm tra kết nối", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
-                                }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Số tài khoản:", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(
+                                    LicenseManager.PAYMENT_ACCOUNT,
+                                    fontWeight = FontWeight.Black,
+                                    fontFamily = FontFamily.Monospace,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                            FilledTonalButton(
+                                onClick = { copyToClipboard("số tài khoản", LicenseManager.PAYMENT_ACCOUNT) },
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                shape = RoundedCornerShape(8.dp)
+                            ) {
+                                Text("📋 Chép STK", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+
+                    // Transfer Note Row + Copy
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Nội dung chuyển khoản gợi ý:", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(
+                                    transferNote,
+                                    fontWeight = FontWeight.Bold,
+                                    fontFamily = FontFamily.Monospace,
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
+                            OutlinedButton(
+                                onClick = { copyToClipboard("nội dung chuyển khoản", transferNote) },
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                shape = RoundedCornerShape(8.dp)
+                            ) {
+                                Text("📋 Chép ND", fontSize = 11.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -433,7 +420,7 @@ fun LicenseSettingsCard() {
             onDismissRequest = { showDeactivateDialog = false },
             title = { Text("Gỡ key khỏi thiết bị?", fontWeight = FontWeight.Bold) },
             text = {
-                Text("Thao tác này chỉ xóa thông tin bản quyền lưu trên máy này. Muốn chuyển sang máy khác, quản trị viên cần Reset mã máy (HWID) trên Google Sheet \"${LicenseManager.SHEET_NAME}\".")
+                Text("Thao tác này chỉ xóa thông tin bản quyền lưu trên máy này. Muốn chuyển sang máy khác, vui lòng liên hệ tác giả để Reset mã máy (HWID).")
             },
             confirmButton = {
                 Button(

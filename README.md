@@ -1,16 +1,16 @@
-# BQ VocaPlay v4.21.0 🚀
+# BQ VocaPlay v4.22.0 🚀
 
 Ứng dụng học **Từ vựng**, **Mẫu câu**, **Ngữ pháp**, **152 Động từ bất quy tắc**, **Trò chơi trí tuệ**, **Đấu trường 1vs1** (Internet / Wi-Fi Hotspot / Bluetooth / Bot AI) và **Giao tiếp AI (Gemini)** đa nền tảng (**Android**, **Windows**, **Web**).
 
 ---
 
-## 📥 Tải bản cập nhật mới nhất (v4.21.0)
+## 📥 Tải bản cập nhật mới nhất (v4.22.0)
 
 Truy cập trang **[GitHub Releases](https://github.com/khtntn01/BQ-VOCAPLAY/releases/latest)** để tải trực tiếp:
 
 | Nền tảng | File tải về | Ghi chú |
 | :--- | :--- | :--- |
-| **🤖 Android (v4.21.0)** | `BQ-VocaPlay-4.21.0.apk` | Bản APK `versionCode 12`, `versionName 4.21.0` — **Đã kết nối sẵn máy chủ Google Sheet `QUẢN LÝ BẢN QUYỀN BQ VOCAPLAY`, nhập key kích hoạt ngay không cần dán URL!** |
+| **🤖 Android (v4.22.0)** | `BQ-VocaPlay-4.22.0.apk` | Bản APK `versionCode 13`, `versionName 4.22.0` — **Hiện thẳng mã QR thanh toán + nút chép Ngân hàng/STK, bỏ cấu hình URL Google Sheet, thêm tùy chọn 🔊 âm thanh đọc tiếng Anh khi bật sáng màn hình khóa!** |
 | **💻 Windows (Cài đặt)** | `BQ-VocaPlay-Setup-4.12.0.exe` *(trong Release v4.12.0)* | Bộ cài đặt NSIS x64 tự động tạo shortcut Desktop & Start Menu. |
 | **💻 Windows (Portable)** | `BQ-VocaPlay-Portable-4.12.0.exe` *(trong Release v4.12.0)* | Chạy ngay không cần cài đặt. |
 | **🌐 Web (Offline/Online)** | `BQ-VocaPlay-Web-4.12.0.zip` *(trong Release v4.12.0)* | Mở `index.html` trực tiếp hoặc chạy trên GitHub Pages / host tĩnh (mã nguồn sẵn trong thư mục `docs/`). |
@@ -18,6 +18,16 @@ Truy cập trang **[GitHub Releases](https://github.com/khtntn01/BQ-VOCAPLAY/rel
 > **Mẹo dùng Web trực tuyến:** Trong mục **Settings → Pages** của repo, chọn branch `main` và thư mục `/docs` để kích hoạt địa chỉ Web chính thức tại `https://khtntn01.github.io/BQ-VOCAPLAY/`.
 
 ---
+
+## ✨ Cải tiến trong phiên bản v4.22.0 (Android & Web)
+
+- **💳 Giao diện bản quyền & thanh toán gọn gàng hơn (Android & Web/Windows):**
+  - Hiển thị **trực tiếp mã VietQR BIDV** trong mục **Cài đặt → Thông tin & Kích hoạt bản quyền** (không cần bấm mở).
+  - Thêm nút **Sao chép tên ngân hàng** (`BIDV - PGD Sông Công`), **Sao chép số tài khoản** (`8856390841`) và **Sao chép nội dung chuyển khoản** (`BQVP <HWID>`).
+  - Loại bỏ hoàn toàn phần **Cấu hình máy chủ Google Sheet** khỏi giao diện người dùng (máy chủ đã gắn sẵn mặc định).
+- **🔊 Âm thanh học trên màn hình khóa (Android):**
+  - Bổ sung công tắc **`🔊 Âm thanh đọc trên màn hình khóa`** + nút **`Nghe thử âm thanh đang đặt trên nền khóa`** trong **Cài đặt → Ảnh nền màn hình khóa**.
+  - Khi bật, mỗi lần bấm sáng màn hình khóa (`ACTION_SCREEN_ON`), ứng dụng tự động đọc tiếng Anh đúng **Từ vựng / Mẫu câu** đang hiển thị trên ảnh nền khóa (tôn trọng âm lượng đa phương tiện, tự dừng khi tắt màn hình).
 
 ## ✨ Cải tiến trong phiên bản v4.21.0 (Android & Web)
 

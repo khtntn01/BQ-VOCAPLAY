@@ -1,7 +1,6 @@
 // ============================================================================
-// BQ VOCAPLAY — THÔNG TIN BẢN QUYỀN & KÍCH HOẠT QUA GOOGLE SHEET (APPS SCRIPT)
+// BQ VOCAPLAY — THÔNG TIN & KÍCH HOẠT BẢN QUYỀN (TÍCH HỢP SẴN MÁY CHỦ)
 // Đồng bộ 100% với bản Android (LicenseManager.kt, LicenseSettingsCard.kt)
-// và Google Sheet "QUẢN LÝ BẢN QUYỀN BQ VOCAPLAY" (google-apps-script/Code.gs)
 // ============================================================================
 
 window.BQ_LICENSE_DEFAULT_API_URL = "https://script.google.com/macros/s/AKfycbwTL9ukHIYXQ313hpHxwJLFqLw8E5nIHdZF0Ql2mUEAegxr1DnfimwneZHUD1shsH4s/exec";
@@ -9,31 +8,12 @@ window.BQ_LICENSE_DEFAULT_API_URL = "https://script.google.com/macros/s/AKfycbwT
 const LicenseManager = {
   STORAGE_KEY: "bq_vocaplay_license_v1",
   DEVICE_TOKEN_KEY: "bq_vocaplay_device_token_v1",
-  SHEET_NAME: "QUẢN LÝ BẢN QUYỀN BQ VOCAPLAY",
   PAYMENT_OWNER: "BUI HOANG THUAN",
   PAYMENT_ACCOUNT: "8856390841",
   PAYMENT_BANK: "BIDV - PGD Sông Công",
 
   isElectron() {
     return typeof navigator !== "undefined" && /electron/i.test(navigator.userAgent || "");
-  },
-
-  async hashHex(input) {
-    try {
-      if (typeof crypto !== "undefined" && crypto.subtle && typeof TextEncoder !== "undefined") {
-        const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(input));
-        return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("").toUpperCase();
-      }
-    } catch (e) {}
-    // Simple deterministic fallback hash (32-bit FNV-1a expanded)
-    let h1 = 0x811c9dc5;
-    let h2 = 0x01000193;
-    for (let i = 0; i < input.length; i++) {
-      const c = input.charCodeAt(i);
-      h1 = Math.imul(h1 ^ c, 0x01000193) >>> 0;
-      h2 = Math.imul(h2 ^ (c + i), 0x85ebca6b) >>> 0;
-    }
-    return (h1.toString(16).padStart(8, "0") + h2.toString(16).padStart(8, "0")).toUpperCase();
   },
 
   getOrCreateDeviceToken() {
@@ -83,7 +63,6 @@ const LicenseManager = {
       activatedAt: "",
       lastCheckedAt: "",
       hwid: "",
-      serverUrl: (window.BQ_LICENSE_DEFAULT_API_URL || "").trim(),
       lastMessage: ""
     };
   },
@@ -107,15 +86,7 @@ const LicenseManager = {
   },
 
   getServerUrl() {
-    const st = this.loadState();
-    const u = String(st.serverUrl || "").trim();
-    return u || String(window.BQ_LICENSE_DEFAULT_API_URL || "").trim();
-  },
-
-  saveServerUrl(url) {
-    const st = this.loadState();
-    st.serverUrl = String(url || "").trim();
-    this.saveState(st);
+    return String(window.BQ_LICENSE_DEFAULT_API_URL || "").trim();
   },
 
   getEffectiveStatus(state) {
@@ -137,7 +108,7 @@ const LicenseManager = {
   async callApi(params) {
     const base = this.getServerUrl();
     if (!base.startsWith("https://")) {
-      throw new Error("Chưa cấu hình URL Google Apps Script. Hãy mở mục 'Cấu hình máy chủ Google Sheet' và dán link Web App (/exec).");
+      throw new Error("Không tìm thấy địa chỉ máy chủ bản quyền.");
     }
     const url = this.buildUrl(base, params);
     const resp = await fetch(url, { method: "GET", redirect: "follow" });
@@ -146,7 +117,7 @@ const LicenseManager = {
     }
     const txt = (await resp.text()).trim();
     if (!txt.startsWith("{")) {
-      throw new Error("Phản hồi không phải JSON. Kiểm tra quyền Web App ('Bất kỳ ai') và URL kết thúc bằng '/exec'.");
+      throw new Error("Máy chủ phản hồi dữ liệu không hợp lệ. Vui lòng thử lại sau!");
     }
     return JSON.parse(txt);
   },
@@ -168,18 +139,12 @@ const LicenseManager = {
     return st;
   },
 
-  async pingServer() {
-    const json = await this.callApi({ action: "ping" });
-    if (!json.ok) throw new Error(json.message || "Không thể kết nối máy chủ bản quyền.");
-    return json.sheetName ? `${json.message} (Trang tính: ${json.sheetName})` : (json.message || "Kết nối thành công!");
-  },
-
   async activateOnline(rawKey, customerName = "", contact = "") {
     const key = String(rawKey || "").trim().toUpperCase();
     if (key.length < 4) throw new Error("Vui lòng nhập mã key bản quyền hợp lệ.");
     const hwid = this.getHwidSync();
     const platform = this.isElectron() ? "Windows Desktop" : "Web Browser";
-    const version = (typeof App !== "undefined" && App.state && App.state.appVersion) ? `v${App.state.appVersion}` : "v4.21.0";
+    const version = (typeof App !== "undefined" && App.state && App.state.appVersion) ? `v${App.state.appVersion}` : "v4.22.0";
     const json = await this.callApi({
       action: "activate",
       key,
@@ -202,7 +167,7 @@ const LicenseManager = {
     const cur = this.loadState();
     if (!cur.licenseKey) throw new Error("Chưa có mã key nào được kích hoạt trên thiết bị này.");
     const platform = this.isElectron() ? "Windows Desktop" : "Web Browser";
-    const version = (typeof App !== "undefined" && App.state && App.state.appVersion) ? `v${App.state.appVersion}` : "v4.21.0";
+    const version = (typeof App !== "undefined" && App.state && App.state.appVersion) ? `v${App.state.appVersion}` : "v4.22.0";
     const json = await this.callApi({
       action: "check",
       key: cur.licenseKey,
@@ -216,23 +181,19 @@ const LicenseManager = {
   },
 
   deactivateLocal() {
-    const serverUrl = this.getServerUrl();
     const hwid = this.getHwidSync();
     const fresh = this.defaultState();
-    fresh.serverUrl = serverUrl;
     fresh.hwid = hwid;
     this.saveState(fresh);
   }
 };
 
 // ============================================================================
-// EXTEND APP WITH LICENSE SETTINGS CARD
+// EXTEND APP WITH LICENSE SETTINGS CARD (VietQR ALWAYS VISIBLE, NO SERVER CONFIG)
 // ============================================================================
 if (typeof App !== "undefined") {
   Object.assign(App, {
     _licenseUi: {
-      showQr: false,
-      showServerConfig: null,
       busy: false,
       feedback: "",
       feedbackError: false
@@ -243,9 +204,6 @@ if (typeof App !== "undefined") {
       const hwid = LicenseManager.getHwidSync();
       const effective = LicenseManager.getEffectiveStatus(st);
       const ui = this._licenseUi;
-      if (ui.showServerConfig === null) {
-        ui.showServerConfig = !LicenseManager.getServerUrl();
-      }
 
       const badges = {
         active: { label: "✅ Đã kích hoạt", bg: "#E8F5E9", fg: "#1B5E20" },
@@ -258,6 +216,7 @@ if (typeof App !== "undefined") {
       const planText = st.days === 0 ? "Vĩnh viễn" : `${st.days} ngày`;
       const transferNote = `BQVP ${hwid}`;
       const escHwid = JSON.stringify(hwid).replace(/"/g, "&quot;");
+      const escBank = JSON.stringify(LicenseManager.PAYMENT_BANK).replace(/"/g, "&quot;");
       const escAcc = JSON.stringify(LicenseManager.PAYMENT_ACCOUNT).replace(/"/g, "&quot;");
       const escNote = JSON.stringify(transferNote).replace(/"/g, "&quot;");
 
@@ -265,8 +224,8 @@ if (typeof App !== "undefined") {
         <div class="card" style="border:1.5px solid rgba(21,101,192,0.35);">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
             <div>
-              <h3 style="font-size:16px;font-weight:900;color:var(--primary);">🔐 Thông Tin Bản Quyền & Kích Hoạt</h3>
-              <div style="font-size:12px;color:var(--on-surface-variant);">Quản lý key qua Google Sheet • Gắn theo mã máy (HWID)</div>
+              <h3 style="font-size:16px;font-weight:900;color:var(--primary);">🔐 Thông Tin & Kích Hoạt Bản Quyền</h3>
+              <div style="font-size:12px;color:var(--on-surface-variant);">BQ VocaPlay • Bản quyền chính hãng theo mã máy</div>
             </div>
             <span class="badge" style="background:${badge.bg};color:${badge.fg};font-weight:800;padding:5px 10px;">
               ${badge.label}
@@ -275,7 +234,7 @@ if (typeof App !== "undefined") {
 
           <div style="padding:12px 14px;border-radius:12px;background:var(--surface-variant);border:1px solid var(--outline-variant);margin-bottom:12px;font-size:13px;line-height:1.6;">
             <div>• Ứng dụng: <strong>BQ VocaPlay</strong> (${LicenseManager.isElectron() ? "Windows Desktop" : "Web Edition"})</div>
-            <div>• Tác giả / Chủ tài khoản: <strong>${this.escapeHtml(LicenseManager.PAYMENT_OWNER)}</strong></div>
+            <div>• Tác giả / Chủ bản quyền: <strong>${this.escapeHtml(LicenseManager.PAYMENT_OWNER)}</strong></div>
             <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:4px;">
               <div>
                 <span style="font-size:11.5px;color:var(--on-surface-variant);">Mã máy của bạn (HWID): </span>
@@ -326,53 +285,47 @@ if (typeof App !== "undefined") {
           </div>
 
           ${ui.feedback ? `
-            <div style="padding:10px 12px;border-radius:10px;margin-bottom:10px;font-size:12.5px;font-weight:700;
+            <div style="padding:10px 12px;border-radius:10px;margin-bottom:12px;font-size:12.5px;font-weight:700;
               background:${ui.feedbackError ? "#FFEBEE" : "#E8F5E9"};color:${ui.feedbackError ? "#B71C1C" : "#1B5E20"};">
               ${this.escapeHtml(ui.feedback)}
             </div>
           ` : ""}
 
-          <!-- VietQR Payment Card -->
-          <div style="border:1px solid var(--outline-variant);border-radius:12px;margin-bottom:10px;overflow:hidden;">
-            <button style="width:100%;display:flex;justify-content:space-between;align-items:center;padding:11px 14px;background:var(--surface);border:none;cursor:pointer;font-weight:800;font-size:13.5px;color:var(--on-surface);"
-              onclick="App._licenseUi.showQr=!App._licenseUi.showQr; App.render();">
-              <span>💳 Thanh toán & Nhận key (VietQR BIDV)</span>
-              <span style="color:var(--primary);font-size:12px;">${ui.showQr ? "▲ Ẩn" : "▼ Xem mã QR"}</span>
-            </button>
-            ${ui.showQr ? `
-              <div style="padding:12px 14px;text-align:center;border-top:1px solid var(--outline-variant);background:var(--surface);">
-                <img src="assets/license_qr_bidv.jpg" alt="Mã VietQR BIDV" style="max-width:260px;width:100%;border-radius:14px;background:#fff;padding:6px;border:1px solid var(--outline-variant);" />
-                <div style="font-weight:900;font-size:15px;margin-top:8px;">${this.escapeHtml(LicenseManager.PAYMENT_OWNER)}</div>
-                <div style="font-size:13px;font-weight:700;">STK: ${this.escapeHtml(LicenseManager.PAYMENT_ACCOUNT)} • ${this.escapeHtml(LicenseManager.PAYMENT_BANK)}</div>
-                <div style="font-size:12px;color:var(--on-surface-variant);margin:4px 0 10px;">Nội dung CK gợi ý: <code>${this.escapeHtml(transferNote)}</code></div>
-                <div style="display:flex;justify-content:center;gap:8px;flex-wrap:wrap;">
-                  <button class="btn btn-sm btn-tonal" onclick="App.copyLicenseText('số tài khoản BIDV', ${escAcc})">📋 Sao chép STK</button>
-                  <button class="btn btn-sm btn-outline" onclick="App.copyLicenseText('nội dung chuyển khoản', ${escNote})">📋 Chép nội dung CK</button>
-                </div>
-              </div>
-            ` : ""}
-          </div>
+          <!-- Always-Visible VietQR Payment Card -->
+          <div style="border:1.5px solid rgba(21,101,192,0.28);border-radius:14px;padding:14px;background:var(--surface);text-align:center;">
+            <div style="font-weight:900;font-size:14.5px;color:var(--primary);margin-bottom:2px;">💳 Thanh toán & Nhận key bản quyền</div>
+            <div style="font-size:12px;color:var(--on-surface-variant);margin-bottom:10px;">
+              Quét mã VietQR hoặc sao chép thông tin chuyển khoản bên dưới:
+            </div>
+            <img src="assets/license_qr_bidv.jpg" alt="Mã VietQR BIDV"
+              style="max-width:250px;width:100%;border-radius:14px;background:#fff;padding:6px;border:1px solid var(--outline-variant);margin-bottom:10px;" />
+            <div style="font-weight:900;font-size:14px;margin-bottom:10px;">Chủ tài khoản: ${this.escapeHtml(LicenseManager.PAYMENT_OWNER)}</div>
 
-          <!-- Google Apps Script URL Config -->
-          <div style="border:1px solid var(--outline-variant);border-radius:12px;overflow:hidden;">
-            <button style="width:100%;display:flex;justify-content:space-between;align-items:center;padding:11px 14px;background:var(--surface);border:none;cursor:pointer;font-weight:800;font-size:13.5px;color:var(--on-surface);"
-              onclick="App._licenseUi.showServerConfig=!App._licenseUi.showServerConfig; App.render();">
-              <span>⚙️ Cấu hình máy chủ Google Sheet</span>
-              <span style="color:var(--primary);font-size:12px;">${ui.showServerConfig ? "▲ Ẩn" : "▼ Mở"}</span>
-            </button>
-            ${ui.showServerConfig ? `
-              <div style="padding:12px 14px;border-top:1px solid var(--outline-variant);background:var(--surface);display:flex;flex-direction:column;gap:8px;">
-                <div style="font-size:12px;color:var(--on-surface-variant);">
-                  Dán URL Web App (đuôi <code>/exec</code>) đã triển khai từ Google Sheet <strong>"${this.escapeHtml(LicenseManager.SHEET_NAME)}"</strong>:
+            <div style="display:flex;flex-direction:column;gap:8px;text-align:left;max-width:460px;margin:0 auto;">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 12px;border-radius:10px;background:var(--surface-variant);">
+                <div>
+                  <div style="font-size:11px;color:var(--on-surface-variant);">Ngân hàng:</div>
+                  <div style="font-weight:800;font-size:13px;">${this.escapeHtml(LicenseManager.PAYMENT_BANK)}</div>
                 </div>
-                <input id="lic-server-url-input" class="input" placeholder="https://script.google.com/macros/s/.../exec"
-                  value="${this.escapeHtml(LicenseManager.getServerUrl())}" />
-                <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                  <button class="btn btn-primary btn-sm" style="flex:1;" onclick="App.saveLicenseServerUrl()">💾 Lưu URL</button>
-                  <button class="btn btn-tonal btn-sm" style="flex:1;" onclick="App.pingLicenseServer()">📡 Kiểm tra kết nối</button>
-                </div>
+                <button class="btn btn-sm btn-tonal" onclick="App.copyLicenseText('tên ngân hàng', ${escBank})">📋 Sao chép NH</button>
               </div>
-            ` : ""}
+
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 12px;border-radius:10px;background:var(--surface-variant);">
+                <div>
+                  <div style="font-size:11px;color:var(--on-surface-variant);">Số tài khoản:</div>
+                  <div style="font-weight:900;font-size:14.5px;font-family:monospace;color:var(--primary);">${this.escapeHtml(LicenseManager.PAYMENT_ACCOUNT)}</div>
+                </div>
+                <button class="btn btn-sm btn-tonal" onclick="App.copyLicenseText('số tài khoản', ${escAcc})">📋 Sao chép STK</button>
+              </div>
+
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 12px;border-radius:10px;background:var(--surface-variant);">
+                <div>
+                  <div style="font-size:11px;color:var(--on-surface-variant);">Nội dung chuyển khoản gợi ý:</div>
+                  <code style="font-weight:800;font-size:12.5px;">${this.escapeHtml(transferNote)}</code>
+                </div>
+                <button class="btn btn-sm btn-outline" onclick="App.copyLicenseText('nội dung chuyển khoản', ${escNote})">📋 Chép ND</button>
+              </div>
+            </div>
           </div>
         </div>
       `;
@@ -383,33 +336,6 @@ if (typeof App !== "undefined") {
         navigator.clipboard.writeText(text).then(() => this.toast(`📋 Đã sao chép ${label}!`)).catch(() => {});
       } else {
         this.toast(`📋 ${label}: ${text}`);
-      }
-    },
-
-    saveLicenseServerUrl() {
-      const url = (document.getElementById("lic-server-url-input")?.value || "").trim();
-      LicenseManager.saveServerUrl(url);
-      this._licenseUi.feedback = url ? "✅ Đã lưu URL máy chủ Google Sheet!" : "ℹ️ Đã xóa URL máy chủ.";
-      this._licenseUi.feedbackError = false;
-      this.render();
-    },
-
-    async pingLicenseServer() {
-      const url = (document.getElementById("lic-server-url-input")?.value || "").trim();
-      if (url) LicenseManager.saveServerUrl(url);
-      this._licenseUi.busy = true;
-      this._licenseUi.feedback = "";
-      this.render();
-      try {
-        const msg = await LicenseManager.pingServer();
-        this._licenseUi.feedback = "✅ " + msg;
-        this._licenseUi.feedbackError = false;
-      } catch (err) {
-        this._licenseUi.feedback = "❌ " + (err.message || err);
-        this._licenseUi.feedbackError = true;
-      } finally {
-        this._licenseUi.busy = false;
-        this.render();
       }
     },
 
@@ -452,7 +378,7 @@ if (typeof App !== "undefined") {
     },
 
     deactivateLicenseFromUI() {
-      if (!confirm(`Gỡ key khỏi thiết bị này?\n\nLưu ý: thao tác này chỉ xóa thông tin lưu trên máy này. Muốn kích hoạt trên máy khác, cần Reset mã máy (HWID) trên Google Sheet "${LicenseManager.SHEET_NAME}".`)) return;
+      if (!confirm("Gỡ key khỏi thiết bị này?\n\nLưu ý: thao tác này chỉ xóa thông tin lưu trên máy này. Muốn kích hoạt trên máy khác, vui lòng liên hệ tác giả để Reset mã máy (HWID).")) return;
       LicenseManager.deactivateLocal();
       this._licenseUi.feedback = "ℹ️ Đã gỡ mã key khỏi thiết bị này.";
       this._licenseUi.feedbackError = false;

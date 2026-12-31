@@ -74,7 +74,6 @@ object LicenseManager {
     private const val K_EXPIRES_MS = "expires_at_ms"
     private const val K_ACTIVATED = "activated_at"
     private const val K_CHECKED = "last_checked_at"
-    private const val K_URL = "server_url"
     private const val K_MSG = "last_message"
     private const val K_FALLBACK_UUID = "fallback_device_uuid"
 
@@ -102,20 +101,7 @@ object LicenseManager {
         return "BQ-AND-${hex.substring(0, 4)}-${hex.substring(4, 8)}-${hex.substring(8, 12)}"
     }
 
-    fun getServerUrl(context: Context): String {
-        val saved = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .getString(K_URL, "")
-            .orEmpty()
-            .trim()
-        return saved.ifBlank { DEFAULT_LICENSE_API_URL.trim() }
-    }
-
-    fun saveServerUrl(context: Context, url: String) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit()
-            .putString(K_URL, url.trim())
-            .apply()
-    }
+    fun getServerUrl(context: Context): String = DEFAULT_LICENSE_API_URL.trim()
 
     fun loadState(context: Context): LicenseState {
         val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -153,11 +139,9 @@ object LicenseManager {
     }
 
     fun deactivateLocal(context: Context) {
-        val savedUrl = getServerUrl(context)
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit()
             .clear()
-            .putString(K_URL, savedUrl)
             .apply()
     }
 
@@ -239,7 +223,7 @@ object LicenseManager {
             val base = getServerUrl(context)
             if (!base.startsWith("https://")) {
                 return@withContext Result.failure(
-                    IllegalArgumentException("Chưa cấu hình URL Google Apps Script. Hãy mở mục 'Cấu hình máy chủ Google Sheet' và dán link Web App (/exec).")
+                    IllegalArgumentException("Không tìm thấy địa chỉ máy chủ bản quyền.")
                 )
             }
             val key = rawKey.trim().uppercase()

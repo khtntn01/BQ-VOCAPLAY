@@ -45,6 +45,7 @@ fun LockScreenSettingsCard(wordViewModel: WordViewModel) {
     val showSentence by wordViewModel.lockScreenShowSentence.collectAsStateWithLifecycle()
 
     var isApplying by remember { mutableStateOf(false) }
+    var soundEnabled by remember { mutableStateOf(LockScreenPrefs.isSoundEnabled(context)) }
     var lastSummary by remember { mutableStateOf(LockScreenPrefs.getLastSummary(context)) }
     var lastLog by remember { mutableStateOf(LockScreenPrefs.getLastLog(context)) }
     var hasBatteryUnrestricted by remember {
@@ -126,7 +127,7 @@ fun LockScreenSettingsCard(wordViewModel: WordViewModel) {
                     onCheckedChange = { newVal ->
                         wordViewModel.updateLockScreenSettings(enabled = newVal)
                         if (newVal) {
-                            LockScreenService.start(context)
+                            LockScreenService.start(context, skipInitialRotate = true)
                             applyNow("bật tính năng")
                         } else {
                             LockScreenService.stop(context)
@@ -281,6 +282,49 @@ fun LockScreenSettingsCard(wordViewModel: WordViewModel) {
                         },
                         modifier = Modifier.testTag("lock_screen_sentence_switch")
                     )
+                }
+
+                // Audio playback toggle on wake
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(MaterialTheme.colorScheme.surface)
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                        Text("🔊 Âm thanh đọc trên màn hình khóa", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
+                        Text("Tự đọc tiếng Anh của từ/mẫu câu đang hiển thị mỗi khi bật sáng màn hình (theo âm lượng đa phương tiện).", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Switch(
+                        checked = soundEnabled,
+                        onCheckedChange = { checked ->
+                            soundEnabled = checked
+                            LockScreenPrefs.setSoundEnabled(context, checked)
+                            LockScreenService.syncServiceState(context)
+                            Toast.makeText(
+                                context,
+                                if (checked) "🔊 Đã bật đọc tiếng Anh khi bật sáng màn hình khóa!" else "🔇 Đã tắt âm thanh màn hình khóa.",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        },
+                        modifier = Modifier.testTag("lock_screen_sound_switch")
+                    )
+                }
+
+                if (soundEnabled) {
+                    FilledTonalButton(
+                        onClick = {
+                            LockScreenService.speakPreviewNow(context)
+                            Toast.makeText(context, "🔊 Đang phát thử âm thanh màn hình khóa...", Toast.LENGTH_SHORT).show()
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Text("🔊 Nghe thử âm thanh đang đặt trên nền khóa", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
                 }
 
                 // Action Buttons
