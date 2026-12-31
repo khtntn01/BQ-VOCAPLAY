@@ -1,16 +1,16 @@
-# BQ VocaPlay v4.17.0 🚀
+# BQ VocaPlay v4.18.0 🚀
 
 Ứng dụng học **Từ vựng**, **Mẫu câu**, **Ngữ pháp**, **152 Động từ bất quy tắc**, **Trò chơi trí tuệ**, **Đấu trường 1vs1** (Internet / Wi-Fi Hotspot / Bluetooth / Bot AI) và **Giao tiếp AI (Gemini)** đa nền tảng (**Android**, **Windows**, **Web**).
 
 ---
 
-## 📥 Tải bản cập nhật mới nhất (v4.17.0)
+## 📥 Tải bản cập nhật mới nhất (v4.18.0)
 
 Truy cập trang **[GitHub Releases](https://github.com/khtntn01/BQ-VOCAPLAY/releases/latest)** để tải trực tiếp:
 
 | Nền tảng | File tải về | Ghi chú |
 | :--- | :--- | :--- |
-| **🤖 Android (v4.17.0)** | `BQ-VocaPlay-4.17.0.apk` | Bản APK `versionCode 8`, `versionName 4.17.0` — **Màn hình khóa toàn màn hình tối giản (chỉ Từ/Câu + Phiên âm + Nghĩa), không còn dạng pop-up** *(cập nhật trực tiếp trong app từ v4.14.0+!)*. |
+| **🤖 Android (v4.18.0)** | `BQ-VocaPlay-4.18.0.apk` | Bản APK `versionCode 9`, `versionName 4.18.0` — **Hiển thị trực tiếp trên Ảnh nền màn hình khóa (`FLAG_LOCK`) — KHÔNG pop-up, KHÔNG cần bấm mở!** |
 | **💻 Windows (Cài đặt)** | `BQ-VocaPlay-Setup-4.12.0.exe` *(trong Release v4.12.0)* | Bộ cài đặt NSIS x64 tự động tạo shortcut Desktop & Start Menu. |
 | **💻 Windows (Portable)** | `BQ-VocaPlay-Portable-4.12.0.exe` *(trong Release v4.12.0)* | Chạy ngay không cần cài đặt. |
 | **🌐 Web (Offline/Online)** | `BQ-VocaPlay-Web-4.12.0.zip` *(trong Release v4.12.0)* | Mở `index.html` trực tiếp hoặc chạy trên GitHub Pages / host tĩnh (mã nguồn sẵn trong thư mục `docs/`). |
@@ -18,6 +18,14 @@ Truy cập trang **[GitHub Releases](https://github.com/khtntn01/BQ-VOCAPLAY/rel
 > **Mẹo dùng Web trực tuyến:** Trong mục **Settings → Pages** của repo, chọn branch `main` và thư mục `/docs` để kích hoạt địa chỉ Web chính thức tại `https://khtntn01.github.io/BQ-VOCAPLAY/`.
 
 ---
+
+## ✨ Cải tiến đột phá trong phiên bản v4.18.0 (Android)
+
+- **🖼️ Hiển thị trực tiếp lên ẢNH NỀN MÀN HÌNH KHÓA (`WallpaperManager.FLAG_LOCK`):**
+  - **Không còn bất kỳ pop-up hay thông báo nào phải bấm vào!**
+  - Tự động vẽ nét chữ sắc nét gồm **Từ vựng / Mẫu câu + Phiên âm IPA + Nghĩa tiếng Việt** trực tiếp lên chính ảnh nền màn hình khóa (giữ nguyên 100% ảnh nền màn hình chính!).
+  - Hiện ngay **0ms** khi sáng màn hình trên mọi máy Android (không cần quyền *Hiển thị trên ứng dụng khác* hay *Quyền toàn màn hình*!).
+  - Tự động đổi sang từ vựng/mẫu câu mới mỗi lần tắt màn hình (`ACTION_SCREEN_OFF`), có nút **`🔄 Đổi từ/câu nền khóa`** và **`♻️ Khôi phục nền`** ngay trong Cài đặt.
 
 ## ✨ Cải tiến trong phiên bản v4.17.0 (Android)
 

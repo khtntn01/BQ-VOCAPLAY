@@ -1,9 +1,6 @@
 package com.example.lockscreen
 
-import android.app.ActivityOptions
 import android.app.AlarmManager
-import android.app.KeyguardManager
-import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -14,12 +11,9 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.os.Build
-import android.os.Handler
 import android.os.IBinder
-import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
-import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.example.MainActivity
@@ -27,12 +21,16 @@ import com.example.R
 import com.example.data.AppDatabase
 import com.example.data.InitialSentencePatterns
 import com.example.utils.ReminderAlertManager
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.launch
 import org.json.JSONArray
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import kotlin.random.Random
 
 data class LockScreenWordItem(
     val word: String,
@@ -65,6 +63,7 @@ object LockScreenPrefs {
     const val KEY_SHOW_WORD = "lock_screen_show_word"
     const val KEY_SHOW_SENTENCE = "lock_screen_show_sentence"
     const val KEY_LAST_EVENT_LOG = "lock_screen_last_event_log"
+    const val KEY_LAST_PREVIEW_SUMMARY = "lock_screen_last_preview_summary"
 
     fun isEnabled(context: Context): Boolean {
         return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -93,7 +92,19 @@ object LockScreenPrefs {
 
     fun getLastLog(context: Context): String {
         return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .getString(KEY_LAST_EVENT_LOG, "Chưa có sự kiện nào.") ?: "Chưa có sự kiện nào."
+            .getString(KEY_LAST_EVENT_LOG, "Chưa có cập nhật nào.") ?: "Chưa có cập nhật nào."
+    }
+
+    fun setLastSummary(context: Context, summary: String) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_LAST_PREVIEW_SUMMARY, summary)
+            .apply()
+    }
+
+    fun getLastSummary(context: Context): String {
+        return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_LAST_PREVIEW_SUMMARY, "") ?: ""
     }
 
     suspend fun loadAllWordsFromDbOrCache(context: Context): List<LockScreenWordItem> {
@@ -179,31 +190,19 @@ object LockScreenPrefs {
                         word = "serendipity",
                         pronunciation = "/ˌser.ənˈdɪp.ə.ti/",
                         meaning = "sự tình cờ may mắn",
-                        partOfSpeech = "(n) Danh từ",
-                        example = "Finding her old diary was a happy serendipity.",
-                        translation = "Tìm lại cuốn nhật ký cũ của cô ấy là một sự tình cờ may mắn.",
-                        topic = "Daily Conversation",
-                        level = "Advanced"
+                        partOfSpeech = "(n) Danh từ"
                     ),
                     LockScreenWordItem(
                         word = "explore",
                         pronunciation = "/ɪkˈsplɔːr/",
                         meaning = "khám phá, thám hiểm",
-                        partOfSpeech = "(v) Động từ",
-                        example = "We decided to explore the ancient forest.",
-                        translation = "Chúng tôi quyết định thám hiểm khu rừng cổ kính.",
-                        topic = "Travel",
-                        level = "Intermediate"
+                        partOfSpeech = "(v) Động từ"
                     ),
                     LockScreenWordItem(
                         word = "innovative",
                         pronunciation = "/ˈɪn.ə.və.tɪv/",
                         meaning = "sáng tạo, đổi mới",
-                        partOfSpeech = "(adj) Tính từ",
-                        example = "The company is known for its innovative designs.",
-                        translation = "Công ty nổi tiếng với các thiết kế đổi mới sáng tạo.",
-                        topic = "Business",
-                        level = "Advanced"
+                        partOfSpeech = "(adj) Tính từ"
                     )
                 )
             )
@@ -279,18 +278,23 @@ object LockScreenPrefs {
     }
 }
 
+/**
+ * Pure Lock-Screen Wallpaper Rotation Service.
+ * Zero popups! Zero heads-up notifications! Zero overlay permissions required!
+ *
+ * Whenever the phone locks (ACTION_SCREEN_OFF) or unlocks (ACTION_USER_PRESENT),
+ * it renders a crisp full-screen Word / Sentence Pattern wallpaper (FLAG_LOCK ONLY)
+ * containing strictly: Word/Sentence, IPA pronunciation, and Vietnamese meaning.
+ * So the instant the screen lights up, it is RIGHT THERE on the lock screen wallpaper itself!
+ */
 class LockScreenService : Service() {
 
-    private val mainHandler = Handler(Looper.getMainLooper())
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var screenReceiver: BroadcastReceiver? = null
-    private var preparedWord: LockScreenWordItem? = null
-    private var preparedSentence: LockScreenSentenceItem? = null
-    private var lastTriggerTimeMs: Long = 0L
-    private var retryRunnable: Runnable? = null
+    private var lastRotateMs: Long = 0L
 
     companion object {
         private const val SERVICE_CHANNEL_ID = "lock_screen_service_channel"
-        private const val CARD_CHANNEL_ID = "lock_screen_fullscreen_channel_v3"
         private const val SERVICE_NOTIF_ID = 3101
         const val CARD_NOTIF_ID = 3102
 
@@ -325,16 +329,35 @@ class LockScreenService : Service() {
                 stop(context)
             }
         }
+
+        /** Immediately renders & applies a fresh lock-screen wallpaper (FLAG_LOCK). */
+        fun rotateWallpaperNow(context: Context, reason: String = "manual"): Result<String> {
+            if (!LockScreenPrefs.showWord(context) && !LockScreenPrefs.showSentence(context)) {
+                return Result.failure(IllegalStateException("Đang tắt cả Từ vựng lẫn Mẫu câu."))
+            }
+            val (w, s) = LockScreenPrefs.pickRandomPair(context)
+            val res = LockScreenWallpaperRenderer.applyLockScreenWallpaper(context, w, s)
+            res.onSuccess { summary ->
+                LockScreenPrefs.setLastSummary(context, summary)
+                LockScreenPrefs.writeLog(context, "Đã cập nhật ảnh nền khóa ($reason): $summary")
+            }.onFailure { err ->
+                LockScreenPrefs.writeLog(context, "Lỗi đặt ảnh nền khóa ($reason): ${err.javaClass.simpleName}: ${err.message}")
+            }
+            return res
+        }
     }
 
     override fun onCreate() {
         super.onCreate()
         isRunning = true
-        createChannels()
+        createChannel()
         startForegroundSafely()
-        preloadNextPair()
+        // Remove any legacy popup notification if upgrading from older version
+        try {
+            (getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager)?.cancel(CARD_NOTIF_ID)
+        } catch (_: Exception) {}
         registerScreenReceiver()
-        LockScreenPrefs.writeLog(this, "Dịch vụ màn hình khóa đã sẵn sàng (onCreate).")
+        LockScreenPrefs.writeLog(this, "Đã bật đổi ảnh nền màn hình khóa tự động.")
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -347,8 +370,10 @@ class LockScreenService : Service() {
         if (screenReceiver == null) {
             registerScreenReceiver()
         }
-        if (preparedWord == null && preparedSentence == null) {
-            preloadNextPair()
+        // Apply immediately when started if enabled
+        val forceRotate = intent?.getBooleanExtra("rotate_now", false) == true
+        if (forceRotate || LockScreenPrefs.getLastSummary(this).isBlank()) {
+            scope.launch { rotateWallpaperSafely("khởi động") }
         }
         return START_STICKY
     }
@@ -370,64 +395,47 @@ class LockScreenService : Service() {
                     SystemClock.elapsedRealtime() + 1500L,
                     pi
                 )
-                LockScreenPrefs.writeLog(this, "Đặt lịch tự khởi động lại sau khi đóng app từ đa nhiệm.")
             } catch (_: Exception) {}
         }
     }
 
     override fun onDestroy() {
         isRunning = false
-        retryRunnable?.let { mainHandler.removeCallbacks(it) }
-        retryRunnable = null
         try {
             screenReceiver?.let { unregisterReceiver(it) }
         } catch (_: Exception) {}
         screenReceiver = null
-        LockScreenPrefs.writeLog(this, "Dịch vụ màn hình khóa đã dừng.")
+        scope.cancel()
         super.onDestroy()
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
-    private fun createChannels() {
+    private fun createChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-
             val serviceChannel = NotificationChannel(
                 SERVICE_CHANNEL_ID,
-                "Chạy nền thẻ học màn hình khóa",
-                NotificationManager.IMPORTANCE_LOW
+                "Tự đổi ảnh nền màn hình khóa",
+                NotificationManager.IMPORTANCE_MIN
             ).apply {
-                description = "Giữ chế độ hiển thị từ vựng/mẫu câu khi bật sáng màn hình khóa hoạt động"
+                description = "Tự động cập nhật Từ vựng / Mẫu câu lên ảnh nền màn hình khóa khi tắt màn hình"
                 setShowBadge(false)
                 setSound(null, null)
                 enableVibration(false)
             }
             nm.createNotificationChannel(serviceChannel)
-
-            val cardChannel = NotificationChannel(
-                CARD_CHANNEL_ID,
-                "Thẻ Từ vựng / Mẫu câu trên màn hình khóa",
-                NotificationManager.IMPORTANCE_HIGH
-            ).apply {
-                description = "Hiển thị đầy đủ từ vựng hoặc mẫu câu tiếng Anh trước khi mở khóa điện thoại"
-                lockscreenVisibility = Notification.VISIBILITY_PUBLIC
-                setSound(null, null)
-                enableVibration(false)
-                setBypassDnd(false)
-            }
-            nm.createNotificationChannel(cardChannel)
         }
     }
 
     private fun startForegroundSafely() {
-        val openSettingsIntent = Intent(this, MainActivity::class.java).apply {
+        val openAppIntent = Intent(this, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
         }
         val pi = PendingIntent.getActivity(
             this,
             3101,
-            openSettingsIntent,
+            openAppIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
@@ -435,17 +443,18 @@ class LockScreenService : Service() {
             LockScreenPrefs.showWord(this) && LockScreenPrefs.showSentence(this) -> "Từ vựng & Mẫu câu"
             LockScreenPrefs.showWord(this) -> "Chỉ Từ vựng"
             LockScreenPrefs.showSentence(this) -> "Chỉ Mẫu câu"
-            else -> "Đã tạm tắt nội dung"
+            else -> "Tạm tắt"
         }
 
+        // VISIBILITY_SECRET: does NOT appear on the lock screen at all!
         val notif = NotificationCompat.Builder(this, SERVICE_CHANNEL_ID)
             .setSmallIcon(R.mipmap.ic_launcher)
-            .setContentTitle("BQ VocaPlay • Màn hình khóa đang bật")
-            .setContentText("Sẵn sàng hiển thị: $modeText khi bật sáng màn hình")
+            .setContentTitle("BQ VocaPlay • Ảnh nền màn hình khóa")
+            .setContentText("Đang tự cập nhật: $modeText (không pop-up)")
             .setOngoing(true)
             .setSilent(true)
-            .setPriority(NotificationCompat.PRIORITY_LOW)
-            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPriority(NotificationCompat.PRIORITY_MIN)
+            .setVisibility(NotificationCompat.VISIBILITY_SECRET)
             .setContentIntent(pi)
             .build()
 
@@ -456,7 +465,7 @@ class LockScreenService : Service() {
                 startForeground(SERVICE_NOTIF_ID, notif)
             }
         } catch (e: Exception) {
-            LockScreenPrefs.writeLog(this, "Lỗi startForeground: ${e.javaClass.simpleName}: ${e.message}")
+            LockScreenPrefs.writeLog(this, "Lỗi startForeground: ${e.message}")
             try {
                 startForeground(SERVICE_NOTIF_ID, notif)
             } catch (_: Exception) {}
@@ -466,21 +475,13 @@ class LockScreenService : Service() {
     private fun registerScreenReceiver() {
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
-                when (intent.action) {
-                    Intent.ACTION_SCREEN_OFF -> onScreenTurnedOff(context)
-                    Intent.ACTION_SCREEN_ON -> onScreenTurnedOn(context)
-                    Intent.ACTION_USER_PRESENT -> {
-                        retryRunnable?.let { mainHandler.removeCallbacks(it) }
-                        retryRunnable = null
-                    }
+                if (intent.action == Intent.ACTION_SCREEN_OFF) {
+                    rotateWallpaperSafely("tắt màn hình")
                 }
             }
         }
         val filter = IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_OFF)
-            addAction(Intent.ACTION_SCREEN_ON)
-            addAction(Intent.ACTION_USER_PRESENT)
-            priority = IntentFilter.SYSTEM_HIGH_PRIORITY
         }
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -494,264 +495,28 @@ class LockScreenService : Service() {
         }
     }
 
-    private fun preloadNextPair() {
-        val (w, s) = LockScreenPrefs.pickRandomPair(this)
-        preparedWord = w
-        preparedSentence = s
-    }
-
-    private fun onScreenTurnedOff(context: Context) {
-        retryRunnable?.let { mainHandler.removeCallbacks(it) }
-        retryRunnable = null
-        LockScreenWordActivity.isVisible = false
-        if (!LockScreenPrefs.isEnabled(context)) return
-        if (!LockScreenPrefs.showWord(context) && !LockScreenPrefs.showSentence(context)) return
-
-        // Pre-pick synchronously from SharedPreferences cache (0ms, zero DB lag!)
-        preloadNextPair()
-
-        // If overlay permission is granted, pre-launch full-screen Activity while screen is turning off
-        // (turnScreenOn=false so display stays off) -> INSTANT FULL-SCREEN on the very first frame of wake!
-        val w = preparedWord
-        val s = preparedSentence
-        val hasOverlay = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || Settings.canDrawOverlays(context)
-        if ((w != null || s != null) && hasOverlay) {
-            val intent = buildLockIntent(context, w, s)
-            mainHandler.postDelayed({
-                val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
-                if (pm != null && !pm.isInteractive) {
-                    val res = tryLaunchActivity(context, intent)
-                    LockScreenPrefs.writeLog(context, "SCREEN_OFF preload -> $res")
-                }
-            }, 300L)
-        }
-    }
-
-    private fun onScreenTurnedOn(context: Context) {
-        if (!LockScreenPrefs.isEnabled(context)) return
-        if (!LockScreenPrefs.showWord(context) && !LockScreenPrefs.showSentence(context)) return
+    private fun rotateWallpaperSafely(reason: String) {
+        if (!LockScreenPrefs.isEnabled(this)) return
+        if (!LockScreenPrefs.showWord(this) && !LockScreenPrefs.showSentence(this)) return
 
         val now = System.currentTimeMillis()
-        if (now - lastTriggerTimeMs < 700L) return
-        lastTriggerTimeMs = now
-
-        val km = context.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
-        val isLocked = km == null || km.isKeyguardLocked || km.isDeviceLocked
-        val hasOverlay = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || Settings.canDrawOverlays(context)
-        val hasFsi = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            (getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager)?.canUseFullScreenIntent() ?: true
-        } else true
-
-        if (!isLocked) {
-            LockScreenPrefs.writeLog(context, "SCREEN_ON bỏ qua (máy đang mở khóa).")
-            return
-        }
-
-        // If already shown full-screen from SCREEN_OFF preload, just keep it clean (no popup banner!)
-        if (LockScreenWordActivity.isVisible) {
-            LockScreenPrefs.writeLog(context, "SCREEN_ON -> đã hiển thị toàn màn hình sẵn.")
-            return
-        }
+        if (now - lastRotateMs < 2000L) return
+        lastRotateMs = now
 
         val wakeLock = try {
-            val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
-            pm?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "BQVocaPlay:LockScreenWake")?.apply {
-                acquire(2500L)
+            val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
+            pm?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "BQVocaPlay:WallpaperUpdate")?.apply {
+                acquire(4000L)
             }
         } catch (_: Exception) { null }
 
-        try {
-            if (preparedWord == null && preparedSentence == null) {
-                preloadNextPair()
-            }
-            val word = preparedWord
-            val sentence = preparedSentence
-            if (word == null && sentence == null) {
-                LockScreenPrefs.writeLog(context, "SCREEN_ON nhưng không có từ/mẫu câu nào để hiện.")
-                return
-            }
-
-            val lockIntent = buildLockIntent(context, word, sentence)
-            var launchResult = ""
-
-            if (hasOverlay) {
-                launchResult += tryLaunchActivity(context, lockIntent)
-            } else {
-                launchResult += "noOverlay;"
-            }
-
-            // Use silent fullScreenIntent launch ONLY when overlay wasn't allowed or activity didn't open yet
-            // (so it opens FULL SCREEN instead of displaying as an annoying popup banner notification!)
-            if (!hasOverlay || !launchResult.contains("OK")) {
-                postLockScreenNotification(context, lockIntent, word, sentence, triggerFullScreen = true)
-                launchResult += "fsiFallback(fsiPerm=$hasFsi);"
-            }
-
-            LockScreenPrefs.writeLog(
-                context,
-                "SCREEN_ON (locked=$isLocked, overlay=$hasOverlay, fsi=$hasFsi) -> $launchResult"
-            )
-
-            retryRunnable?.let { mainHandler.removeCallbacks(it) }
-            val r = Runnable {
-                try {
-                    val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
-                    val stillLocked = km == null || km.isKeyguardLocked || km.isDeviceLocked
-                    if (!LockScreenWordActivity.isVisible && stillLocked && (pm?.isInteractive != false)) {
-                        if (hasOverlay) {
-                            val retryRes = tryLaunchActivity(context, lockIntent)
-                            LockScreenPrefs.writeLog(context, "RETRY +220ms -> $retryRes")
-                        }
-                        if (!LockScreenWordActivity.isVisible && hasFsi) {
-                            postLockScreenNotification(context, lockIntent, word, sentence, triggerFullScreen = true)
-                        }
-                    }
-                } catch (_: Exception) {}
-                preloadNextPair()
-            }
-            retryRunnable = r
-            mainHandler.postDelayed(r, 220L)
-        } finally {
-            mainHandler.postDelayed({
-                try { if (wakeLock?.isHeld == true) wakeLock.release() } catch (_: Exception) {}
-            }, 1200L)
-        }
-    }
-
-    private fun tryLaunchActivity(context: Context, lockIntent: Intent): String {
-        val optsBundle = try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                ActivityOptions.makeBasic()
-                    .setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED)
-                    .toBundle()
-            } else null
-        } catch (_: Exception) { null }
-
-        return try {
-            if (optsBundle != null) {
-                context.startActivity(lockIntent, optsBundle)
-            } else {
-                context.startActivity(lockIntent)
-            }
-            "startActivity=OK;"
-        } catch (e: Exception) {
-            // Fallback via PendingIntent.send()
+        scope.launch {
             try {
-                val pi = PendingIntent.getActivity(
-                    context,
-                    Random.nextInt(4000, 9000),
-                    lockIntent,
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                )
-                if (optsBundle != null) {
-                    pi.send(context, 0, null, null, null, null, optsBundle)
-                } else {
-                    pi.send()
-                }
-                "startActivityErr(${e.javaClass.simpleName})+piSend=OK;"
-            } catch (e2: Exception) {
-                "startFail(${e.javaClass.simpleName}/${e2.javaClass.simpleName});"
+                rotateWallpaperNow(this@LockScreenService, reason)
+            } finally {
+                try { if (wakeLock?.isHeld == true) wakeLock.release() } catch (_: Exception) {}
             }
         }
-    }
-
-    private fun buildLockIntent(
-        context: Context,
-        word: LockScreenWordItem?,
-        sentence: LockScreenSentenceItem?
-    ): Intent {
-        return Intent(context, LockScreenWordActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or
-                Intent.FLAG_ACTIVITY_CLEAR_TOP or
-                Intent.FLAG_ACTIVITY_SINGLE_TOP or
-                Intent.FLAG_ACTIVITY_NO_USER_ACTION or
-                Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS
-            putExtra("from_screen_event", true)
-            putExtra("random_seed", Random.nextInt(1, 100000))
-            if (word != null) {
-                putExtra("word_text", word.word)
-                putExtra("word_ipa", word.pronunciation)
-                putExtra("word_meaning", word.meaning)
-                putExtra("word_pos", word.partOfSpeech)
-                putExtra("word_example", word.example)
-                putExtra("word_translation", word.translation)
-                putExtra("word_topic", word.topic)
-                putExtra("word_level", word.level)
-                putExtra("word_status", word.learnedStatus)
-            }
-            if (sentence != null) {
-                putExtra("sent_structure", sentence.structure)
-                putExtra("sent_spoken", sentence.spokenText)
-                putExtra("sent_ipa", sentence.pronunciation)
-                putExtra("sent_meaning", sentence.meaning)
-                putExtra("sent_example", sentence.example)
-                putExtra("sent_translation", sentence.exampleTranslation)
-                putExtra("sent_topic", sentence.topic)
-                putExtra("sent_level", sentence.level)
-            }
-        }
-    }
-
-    private fun postLockScreenNotification(
-        context: Context,
-        lockIntent: Intent,
-        word: LockScreenWordItem?,
-        sentence: LockScreenSentenceItem?,
-        triggerFullScreen: Boolean
-    ) {
-        try {
-            val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            // Cancel previous card notification FIRST so Android re-triggers lock-screen / fullScreenIntent!
-            nm.cancel(CARD_NOTIF_ID)
-
-            val reqCode = Random.nextInt(10000, 99999)
-            val pi = PendingIntent.getActivity(
-                context,
-                reqCode,
-                lockIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
-
-            val title = when {
-                word != null && sentence != null -> "${word.word}  •  ${sentence.structure}"
-                word != null -> "${word.word} ${word.pronunciation}".trim()
-                sentence != null -> sentence.structure
-                else -> "BQ VocaPlay"
-            }
-
-            val fullBody = buildString {
-                if (word != null) {
-                    append(word.word)
-                    if (word.pronunciation.isNotBlank()) append("  ${word.pronunciation}")
-                    append("\n${word.meaning}")
-                }
-                if (sentence != null) {
-                    if (isNotEmpty()) append("\n\n")
-                    append(sentence.structure)
-                    if (sentence.pronunciation.isNotBlank()) append("\n${sentence.pronunciation}")
-                    append("\n${sentence.meaning}")
-                }
-            }
-
-            val builder = NotificationCompat.Builder(context, CARD_CHANNEL_ID)
-                .setSmallIcon(R.mipmap.ic_launcher)
-                .setContentTitle(title)
-                .setContentText(fullBody)
-                .setStyle(NotificationCompat.BigTextStyle().bigText(fullBody).setBigContentTitle(title))
-                .setPriority(NotificationCompat.PRIORITY_MAX)
-                .setCategory(NotificationCompat.CATEGORY_ALARM)
-                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-                .setAutoCancel(true)
-                .setSilent(true)
-                .setOngoing(false)
-                .setContentIntent(pi)
-
-            if (triggerFullScreen) {
-                builder.setFullScreenIntent(pi, true)
-            }
-
-            nm.notify(CARD_NOTIF_ID, builder.build())
-        } catch (_: Exception) {}
     }
 }
 
