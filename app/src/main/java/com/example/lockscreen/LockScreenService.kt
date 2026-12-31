@@ -290,9 +290,9 @@ class LockScreenService : Service() {
 
     companion object {
         private const val SERVICE_CHANNEL_ID = "lock_screen_service_channel"
-        private const val CARD_CHANNEL_ID = "lock_screen_card_channel_v2"
+        private const val CARD_CHANNEL_ID = "lock_screen_fullscreen_channel_v3"
         private const val SERVICE_NOTIF_ID = 3101
-        private const val CARD_NOTIF_ID = 3102
+        const val CARD_NOTIF_ID = 3102
 
         @Volatile
         var isRunning: Boolean = false
@@ -510,12 +510,20 @@ class LockScreenService : Service() {
         // Pre-pick synchronously from SharedPreferences cache (0ms, zero DB lag!)
         preloadNextPair()
 
-        // Also refresh public lock-screen notification immediately so even before unlocking it's right there
+        // If overlay permission is granted, pre-launch full-screen Activity while screen is turning off
+        // (turnScreenOn=false so display stays off) -> INSTANT FULL-SCREEN on the very first frame of wake!
         val w = preparedWord
         val s = preparedSentence
-        if (w != null || s != null) {
+        val hasOverlay = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || Settings.canDrawOverlays(context)
+        if ((w != null || s != null) && hasOverlay) {
             val intent = buildLockIntent(context, w, s)
-            postLockScreenNotification(context, intent, w, s, triggerFullScreen = false)
+            mainHandler.postDelayed({
+                val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
+                if (pm != null && !pm.isInteractive) {
+                    val res = tryLaunchActivity(context, intent)
+                    LockScreenPrefs.writeLog(context, "SCREEN_OFF preload -> $res")
+                }
+            }, 300L)
         }
     }
 
@@ -524,7 +532,7 @@ class LockScreenService : Service() {
         if (!LockScreenPrefs.showWord(context) && !LockScreenPrefs.showSentence(context)) return
 
         val now = System.currentTimeMillis()
-        if (now - lastTriggerTimeMs < 900L) return
+        if (now - lastTriggerTimeMs < 700L) return
         lastTriggerTimeMs = now
 
         val km = context.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
@@ -539,7 +547,12 @@ class LockScreenService : Service() {
             return
         }
 
-        // Briefly hold a partial wake lock (max 2.5s) so Android doesn't stall our launch while waking CPU
+        // If already shown full-screen from SCREEN_OFF preload, just keep it clean (no popup banner!)
+        if (LockScreenWordActivity.isVisible) {
+            LockScreenPrefs.writeLog(context, "SCREEN_ON -> đã hiển thị toàn màn hình sẵn.")
+            return
+        }
+
         val wakeLock = try {
             val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
             pm?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "BQVocaPlay:LockScreenWake")?.apply {
@@ -548,7 +561,6 @@ class LockScreenService : Service() {
         } catch (_: Exception) { null }
 
         try {
-            // Use synchronously pre-picked item (or pick right now in <1ms) — NO slow Room Flow wait!
             if (preparedWord == null && preparedSentence == null) {
                 preloadNextPair()
             }
@@ -562,23 +574,24 @@ class LockScreenService : Service() {
             val lockIntent = buildLockIntent(context, word, sentence)
             var launchResult = ""
 
-            // Strategy 1: Direct startActivity with explicit background-activity-start permission flags
             if (hasOverlay) {
                 launchResult += tryLaunchActivity(context, lockIntent)
             } else {
                 launchResult += "noOverlay;"
             }
 
-            // Strategy 2: Always cancel & re-post fresh public lock-screen notification WITH fullScreenIntent
-            postLockScreenNotification(context, lockIntent, word, sentence, triggerFullScreen = true)
-            launchResult += "notif+fsi(fsiPerm=$hasFsi);"
+            // Use silent fullScreenIntent launch ONLY when overlay wasn't allowed or activity didn't open yet
+            // (so it opens FULL SCREEN instead of displaying as an annoying popup banner notification!)
+            if (!hasOverlay || !launchResult.contains("OK")) {
+                postLockScreenNotification(context, lockIntent, word, sentence, triggerFullScreen = true)
+                launchResult += "fsiFallback(fsiPerm=$hasFsi);"
+            }
 
             LockScreenPrefs.writeLog(
                 context,
                 "SCREEN_ON (locked=$isLocked, overlay=$hasOverlay, fsi=$hasFsi) -> $launchResult"
             )
 
-            // Strategy 3: One quick retry 280ms later if OEM wake animation swallowed the first startActivity
             retryRunnable?.let { mainHandler.removeCallbacks(it) }
             val r = Runnable {
                 try {
@@ -587,17 +600,18 @@ class LockScreenService : Service() {
                     if (!LockScreenWordActivity.isVisible && stillLocked && (pm?.isInteractive != false)) {
                         if (hasOverlay) {
                             val retryRes = tryLaunchActivity(context, lockIntent)
-                            LockScreenPrefs.writeLog(context, "RETRY +280ms -> $retryRes")
+                            LockScreenPrefs.writeLog(context, "RETRY +220ms -> $retryRes")
+                        }
+                        if (!LockScreenWordActivity.isVisible && hasFsi) {
+                            postLockScreenNotification(context, lockIntent, word, sentence, triggerFullScreen = true)
                         }
                     }
                 } catch (_: Exception) {}
-                // Preload next item for the next screen wake
                 preloadNextPair()
             }
             retryRunnable = r
-            mainHandler.postDelayed(r, 280L)
+            mainHandler.postDelayed(r, 220L)
         } finally {
-            // WakeLock auto-releases after 2.5s; keep safe release guard
             mainHandler.postDelayed({
                 try { if (wakeLock?.isHeld == true) wakeLock.release() } catch (_: Exception) {}
             }, 1200L)
@@ -699,38 +713,23 @@ class LockScreenService : Service() {
             )
 
             val title = when {
-                word != null && sentence != null -> "📚 ${word.word}  •  💬 ${sentence.structure}"
-                word != null -> "📚 ${word.word} ${word.partOfSpeech} ${word.pronunciation}".replace(Regex("\\s+"), " ").trim()
-                sentence != null -> "💬 ${sentence.structure}"
+                word != null && sentence != null -> "${word.word}  •  ${sentence.structure}"
+                word != null -> "${word.word} ${word.pronunciation}".trim()
+                sentence != null -> sentence.structure
                 else -> "BQ VocaPlay"
             }
 
             val fullBody = buildString {
                 if (word != null) {
-                    append("📚 TỪ VỰNG: ${word.word}")
-                    if (word.partOfSpeech.isNotBlank()) append(" (${word.partOfSpeech})")
-                    if (word.pronunciation.isNotBlank()) append("\nPhiên âm: ${word.pronunciation}")
-                    append("\nNghĩa: ${word.meaning}")
-                    if (word.example.isNotBlank()) {
-                        append("\nVí dụ: ${word.example}")
-                        if (word.translation.isNotBlank()) append("\nDịch: ${word.translation}")
-                    }
-                    if (word.topic.isNotBlank() || word.level.isNotBlank()) {
-                        append("\n[${listOf(word.topic, word.level).filter { it.isNotBlank() }.joinToString(" • ")}]")
-                    }
+                    append(word.word)
+                    if (word.pronunciation.isNotBlank()) append("  ${word.pronunciation}")
+                    append("\n${word.meaning}")
                 }
                 if (sentence != null) {
                     if (isNotEmpty()) append("\n\n")
-                    append("💬 MẪU CÂU: ${sentence.structure}")
-                    if (sentence.pronunciation.isNotBlank()) append("\nPhiên âm: ${sentence.pronunciation}")
-                    append("\nNghĩa: ${sentence.meaning}")
-                    if (sentence.example.isNotBlank()) {
-                        append("\nVí dụ: ${sentence.example}")
-                        if (sentence.exampleTranslation.isNotBlank()) append("\nDịch: ${sentence.exampleTranslation}")
-                    }
-                    if (sentence.topic.isNotBlank() || sentence.level.isNotBlank()) {
-                        append("\n[${listOf(sentence.topic, sentence.level).filter { it.isNotBlank() }.joinToString(" • ")}]")
-                    }
+                    append(sentence.structure)
+                    if (sentence.pronunciation.isNotBlank()) append("\n${sentence.pronunciation}")
+                    append("\n${sentence.meaning}")
                 }
             }
 

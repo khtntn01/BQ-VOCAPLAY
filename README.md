@@ -1,16 +1,16 @@
-# BQ VocaPlay v4.16.0 🚀
+# BQ VocaPlay v4.17.0 🚀
 
 Ứng dụng học **Từ vựng**, **Mẫu câu**, **Ngữ pháp**, **152 Động từ bất quy tắc**, **Trò chơi trí tuệ**, **Đấu trường 1vs1** (Internet / Wi-Fi Hotspot / Bluetooth / Bot AI) và **Giao tiếp AI (Gemini)** đa nền tảng (**Android**, **Windows**, **Web**).
 
 ---
 
-## 📥 Tải bản cập nhật mới nhất (v4.16.0)
+## 📥 Tải bản cập nhật mới nhất (v4.17.0)
 
 Truy cập trang **[GitHub Releases](https://github.com/khtntn01/BQ-VOCAPLAY/releases/latest)** để tải trực tiếp:
 
 | Nền tảng | File tải về | Ghi chú |
 | :--- | :--- | :--- |
-| **🤖 Android (v4.16.0)** | `BQ-VocaPlay-4.16.0.apk` | Bản APK `versionCode 7`, `versionName 4.16.0` — **Sửa lỗi không tự hiện khi bấm sáng màn hình khóa + Nhật ký chẩn đoán trực tiếp** *(cập nhật trực tiếp từ v4.14.0+!)*. |
+| **🤖 Android (v4.17.0)** | `BQ-VocaPlay-4.17.0.apk` | Bản APK `versionCode 8`, `versionName 4.17.0` — **Màn hình khóa toàn màn hình tối giản (chỉ Từ/Câu + Phiên âm + Nghĩa), không còn dạng pop-up** *(cập nhật trực tiếp trong app từ v4.14.0+!)*. |
 | **💻 Windows (Cài đặt)** | `BQ-VocaPlay-Setup-4.12.0.exe` *(trong Release v4.12.0)* | Bộ cài đặt NSIS x64 tự động tạo shortcut Desktop & Start Menu. |
 | **💻 Windows (Portable)** | `BQ-VocaPlay-Portable-4.12.0.exe` *(trong Release v4.12.0)* | Chạy ngay không cần cài đặt. |
 | **🌐 Web (Offline/Online)** | `BQ-VocaPlay-Web-4.12.0.zip` *(trong Release v4.12.0)* | Mở `index.html` trực tiếp hoặc chạy trên GitHub Pages / host tĩnh (mã nguồn sẵn trong thư mục `docs/`). |
@@ -18,6 +18,12 @@ Truy cập trang **[GitHub Releases](https://github.com/khtntn01/BQ-VOCAPLAY/rel
 > **Mẹo dùng Web trực tuyến:** Trong mục **Settings → Pages** của repo, chọn branch `main` và thư mục `/docs` để kích hoạt địa chỉ Web chính thức tại `https://khtntn01.github.io/BQ-VOCAPLAY/`.
 
 ---
+
+## ✨ Cải tiến trong phiên bản v4.17.0 (Android)
+
+- **🖥️ Màn hình khóa toàn màn hình thật sự (edge-to-edge), không phải dạng pop-up:**
+  - Thiết kế tối giản, sang trọng tràn viền ngay khi bật sáng màn hình — **chỉ hiển thị Từ vựng / Mẫu câu, Phiên âm IPA và Nghĩa tiếng Việt** (cùng đồng hồ nhẹ phía trên, icon loa nhỏ `🔊`, vuốt lên hoặc chạm để mở khóa).
+  - Loại bỏ hoàn toàn thông báo pop-up nổi chen ngang màn hình khóa: mở trực tiếp toàn màn hình (chuẩn bị sẵn khi tắt màn hình + tự hủy thông báo tạm ngay khi hiện).
 
 ## ✨ Tính năng & sửa lỗi trong phiên bản v4.16.0 (Android)
 

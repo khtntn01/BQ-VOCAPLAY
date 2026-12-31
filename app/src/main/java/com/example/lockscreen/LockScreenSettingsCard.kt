@@ -125,7 +125,7 @@ fun LockScreenSettingsCard(wordViewModel: WordViewModel) {
                         Text("Hiển thị trên màn hình khóa", fontWeight = FontWeight.Black, style = MaterialTheme.typography.titleMedium)
                     }
                     Text(
-                        "Hiển thị đầy đủ từ vựng / mẫu câu (từ loại, chủ đề, trình độ, phiên âm, nghĩa, ví dụ, dịch nghĩa & nút đọc) ngay khi bật sáng màn hình trước khi mở khóa điện thoại.",
+                        "Hiển thị trực tiếp toàn màn hình (không dạng pop-up), gọn gàng chỉ gồm: Từ vựng/Mẫu câu, phiên âm IPA và nghĩa tiếng Việt ngay khi bật sáng màn hình.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
