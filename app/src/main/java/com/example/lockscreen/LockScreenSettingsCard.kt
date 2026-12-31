@@ -66,14 +66,22 @@ fun LockScreenSettingsCard(wordViewModel: WordViewModel) {
     var hasNotifPerm by remember { mutableStateOf(checkNotif()) }
     var hasFullScreenPerm by remember { mutableStateOf(checkFullScreen()) }
     var hasBatteryUnrestricted by remember { mutableStateOf(checkBatteryUnrestricted()) }
+    var serviceRunning by remember { mutableStateOf(LockScreenService.isRunning) }
+    var lastLogText by remember { mutableStateOf(LockScreenPrefs.getLastLog(context)) }
+
+    fun refreshDiagnostics() {
+        hasOverlayPerm = checkOverlay()
+        hasNotifPerm = checkNotif()
+        hasFullScreenPerm = checkFullScreen()
+        hasBatteryUnrestricted = checkBatteryUnrestricted()
+        serviceRunning = LockScreenService.isRunning
+        lastLogText = LockScreenPrefs.getLastLog(context)
+    }
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
-                hasOverlayPerm = checkOverlay()
-                hasNotifPerm = checkNotif()
-                hasFullScreenPerm = checkFullScreen()
-                hasBatteryUnrestricted = checkBatteryUnrestricted()
+                refreshDiagnostics()
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -222,10 +230,65 @@ fun LockScreenSettingsCard(wordViewModel: WordViewModel) {
                     }
 
                     Text(
-                        "💡 Với máy Xiaomi / Oppo / Vivo / Samsung: vào Cài đặt ứng dụng → BQ VocaPlay → bật thêm 'Tự khởi chạy' và 'Hiển thị trên màn hình khóa' nếu chưa thấy tự bật.",
+                        "💡 Với máy Xiaomi / Oppo / Vivo / Samsung: hãy mở cài đặt ứng dụng BQ VocaPlay bên dưới → bật 'Tự khởi chạy', 'Hiển thị trên màn hình khóa' và 'Cửa sổ pop-up khi chạy nền'.",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+
+                    OutlinedButton(
+                        onClick = {
+                            try {
+                                context.startActivity(
+                                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))
+                                )
+                            } catch (_: Exception) {}
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Text("⚙️ Mở cài đặt ứng dụng BQ VocaPlay (Quyền OEM)", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
+
+                    // Live Diagnostic Status Box
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = if (serviceRunning) "🟢 Dịch vụ chạy nền: Đang hoạt động" else "🔴 Dịch vụ chạy nền: Đang tắt",
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (serviceRunning) Color(0xFF2E7D32) else MaterialTheme.colorScheme.error
+                                )
+                                TextButton(
+                                    onClick = {
+                                        LockScreenService.syncServiceState(context)
+                                        refreshDiagnostics()
+                                    },
+                                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
+                                    modifier = Modifier.height(26.dp)
+                                ) {
+                                    Text("↻ Làm mới", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                            Text(
+                                text = "Nhật ký gần nhất: $lastLogText",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
                 }
 
                 HorizontalDivider()

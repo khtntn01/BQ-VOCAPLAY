@@ -65,7 +65,10 @@ class LockScreenWordActivity : ComponentActivity(), TextToSpeech.OnInitListener 
             setTurnScreenOn(false)
         }
         @Suppress("DEPRECATION")
-        window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED)
+        window.addFlags(
+            WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+        )
 
         tts = try {
             TextToSpeech(this, this)
