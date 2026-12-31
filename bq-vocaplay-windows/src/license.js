@@ -4,7 +4,7 @@
 // và Google Sheet "QUẢN LÝ BẢN QUYỀN BQ VOCAPLAY" (google-apps-script/Code.gs)
 // ============================================================================
 
-window.BQ_LICENSE_DEFAULT_API_URL = "";
+window.BQ_LICENSE_DEFAULT_API_URL = "https://script.google.com/macros/s/AKfycbwTL9ukHIYXQ313hpHxwJLFqLw8E5nIHdZF0Ql2mUEAegxr1DnfimwneZHUD1shsH4s/exec";
 
 const LicenseManager = {
   STORAGE_KEY: "bq_vocaplay_license_v1",
@@ -179,7 +179,7 @@ const LicenseManager = {
     if (key.length < 4) throw new Error("Vui lòng nhập mã key bản quyền hợp lệ.");
     const hwid = this.getHwidSync();
     const platform = this.isElectron() ? "Windows Desktop" : "Web Browser";
-    const version = (typeof App !== "undefined" && App.state && App.state.appVersion) ? `v${App.state.appVersion}` : "v4.20.0";
+    const version = (typeof App !== "undefined" && App.state && App.state.appVersion) ? `v${App.state.appVersion}` : "v4.21.0";
     const json = await this.callApi({
       action: "activate",
       key,
@@ -202,7 +202,7 @@ const LicenseManager = {
     const cur = this.loadState();
     if (!cur.licenseKey) throw new Error("Chưa có mã key nào được kích hoạt trên thiết bị này.");
     const platform = this.isElectron() ? "Windows Desktop" : "Web Browser";
-    const version = (typeof App !== "undefined" && App.state && App.state.appVersion) ? `v${App.state.appVersion}` : "v4.20.0";
+    const version = (typeof App !== "undefined" && App.state && App.state.appVersion) ? `v${App.state.appVersion}` : "v4.21.0";
     const json = await this.callApi({
       action: "check",
       key: cur.licenseKey,

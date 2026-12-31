@@ -51,7 +51,7 @@ object LicenseManager {
      * Sau khi triển khai Google Apps Script Web App (/exec) từ google-apps-script/Code.gs,
      * có thể dán URL mặc định vào đây (hoặc nhập trực tiếp trong Cài đặt -> Bản quyền).
      */
-    const val DEFAULT_LICENSE_API_URL = ""
+    const val DEFAULT_LICENSE_API_URL = "https://script.google.com/macros/s/AKfycbwTL9ukHIYXQ313hpHxwJLFqLw8E5nIHdZF0Ql2mUEAegxr1DnfimwneZHUD1shsH4s/exec"
 
     const val STATUS_UNACTIVATED = "unactivated"
     const val STATUS_ACTIVE = "active"
