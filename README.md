@@ -1,16 +1,16 @@
-# BQ VocaPlay v4.19.0 🚀
+# BQ VocaPlay v4.20.0 🚀
 
 Ứng dụng học **Từ vựng**, **Mẫu câu**, **Ngữ pháp**, **152 Động từ bất quy tắc**, **Trò chơi trí tuệ**, **Đấu trường 1vs1** (Internet / Wi-Fi Hotspot / Bluetooth / Bot AI) và **Giao tiếp AI (Gemini)** đa nền tảng (**Android**, **Windows**, **Web**).
 
 ---
 
-## 📥 Tải bản cập nhật mới nhất (v4.19.0)
+## 📥 Tải bản cập nhật mới nhất (v4.20.0)
 
 Truy cập trang **[GitHub Releases](https://github.com/khtntn01/BQ-VOCAPLAY/releases/latest)** để tải trực tiếp:
 
 | Nền tảng | File tải về | Ghi chú |
 | :--- | :--- | :--- |
-| **🤖 Android (v4.19.0)** | `BQ-VocaPlay-4.19.0.apk` | Bản APK `versionCode 10`, `versionName 4.19.0` — **Chuẩn hóa bảng mẫu câu tiếng Anh còn đúng 5 cột (`Tiếng Anh | Phiên âm | Nghĩa tiếng Việt | Chủ đề | Trình độ`).** |
+| **🤖 Android (v4.20.0)** | `BQ-VocaPlay-4.20.0.apk` | Bản APK `versionCode 11`, `versionName 4.20.0` — **Thêm Thông tin bản quyền & Kích hoạt key qua Google Sheet (`QUẢN LÝ BẢN QUYỀN BQ VOCAPLAY`) + mã VietQR BIDV.** |
 | **💻 Windows (Cài đặt)** | `BQ-VocaPlay-Setup-4.12.0.exe` *(trong Release v4.12.0)* | Bộ cài đặt NSIS x64 tự động tạo shortcut Desktop & Start Menu. |
 | **💻 Windows (Portable)** | `BQ-VocaPlay-Portable-4.12.0.exe` *(trong Release v4.12.0)* | Chạy ngay không cần cài đặt. |
 | **🌐 Web (Offline/Online)** | `BQ-VocaPlay-Web-4.12.0.zip` *(trong Release v4.12.0)* | Mở `index.html` trực tiếp hoặc chạy trên GitHub Pages / host tĩnh (mã nguồn sẵn trong thư mục `docs/`). |
@@ -18,6 +18,14 @@ Truy cập trang **[GitHub Releases](https://github.com/khtntn01/BQ-VOCAPLAY/rel
 > **Mẹo dùng Web trực tuyến:** Trong mục **Settings → Pages** của repo, chọn branch `main` và thư mục `/docs` để kích hoạt địa chỉ Web chính thức tại `https://khtntn01.github.io/BQ-VOCAPLAY/`.
 
 ---
+
+## ✨ Cải tiến trong phiên bản v4.20.0 (Android & Web)
+
+- **🔐 Thông tin bản quyền & Kích hoạt bản quyền trong `⚙️ Cài đặt`:**
+  - Hiển thị trạng thái bản quyền (`Chưa kích hoạt` / `Đã kích hoạt` / `Hết hạn` / `Bị khóa` / `Sai thiết bị`), mã máy **HWID** (có nút sao chép), thông tin gói & hạn dùng.
+  - Kích hoạt & kiểm tra trực tuyến qua **Google Sheet `QUẢN LÝ BẢN QUYỀN BQ VOCAPLAY`** bằng **Google Apps Script Web App** ([`google-apps-script/Code.gs`](google-apps-script/Code.gs)).
+  - Tích hợp sẵn thông tin thanh toán & mã **VietQR BIDV** (`BUI HOANG THUAN` — `8856390841` — `BIDV - PGD Sông Công`) kèm nút sao chép STK & nội dung chuyển khoản gợi ý.
+  - Xem hướng dẫn đầy đủ tại [`HUONG_DAN_QUAN_LY_BAN_QUYEN_GOOGLE_SHEET.md`](HUONG_DAN_QUAN_LY_BAN_QUYEN_GOOGLE_SHEET.md).
 
 ## ✨ Cải tiến trong phiên bản v4.19.0 (Android & Web)
 

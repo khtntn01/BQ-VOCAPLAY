@@ -7970,6 +7970,9 @@ fun SettingsScreen(wordViewModel: WordViewModel) {
         // Embedded Sentence Patterns Import / Export Card
         SentenceImportExportSection(wordViewModel = wordViewModel)
 
+        // --- LICENSE INFORMATION & ACTIVATION (Google Sheet + VietQR) ---
+        com.example.license.LicenseSettingsCard()
+
         // --- FEATURE: APP VERSION & UPDATE MANAGEMENT ---
         Card(
             modifier = Modifier
