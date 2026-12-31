@@ -1,16 +1,16 @@
-# BQ VocaPlay v4.24.0 🚀
+# BQ VocaPlay v4.25.0 🚀
 
 Ứng dụng học **Từ vựng**, **Mẫu câu**, **Ngữ pháp**, **152 Động từ bất quy tắc**, **Trò chơi trí tuệ**, **Đấu trường 1vs1** (Internet / Wi-Fi Hotspot / Bluetooth / Bot AI) và **Giao tiếp AI (Gemini)** đa nền tảng (**Android**, **Windows**, **Web**).
 
 ---
 
-## 📥 Tải bản cập nhật mới nhất (v4.24.0)
+## 📥 Tải bản cập nhật mới nhất (v4.25.0)
 
 Truy cập trang **[GitHub Releases](https://github.com/khtntn01/BQ-VOCAPLAY/releases/latest)** để tải trực tiếp:
 
 | Nền tảng | File tải về | Ghi chú |
 | :--- | :--- | :--- |
-| **🤖 Android (v4.24.0)** | `BQ-VocaPlay-4.24.0.apk` | Bản APK `versionCode 15`, `versionName 4.24.0` — **Đã kết nối URL Google Apps Script mới hỗ trợ đầy đủ `supportsTrial: true` (dùng thử 30 ngày chống gỡ cài lại qua tab `Trials`).** |
+| **🤖 Android (v4.25.0)** | `BQ-VocaPlay-4.25.0.apk` | Bản APK `versionCode 16`, `versionName 4.25.0` — **Cho phép chọn riêng Từ vựng & Mẫu câu ghim lên màn hình khóa để tập trung học (xoay vòng lần lượt).** |
 | **💻 Windows (Cài đặt)** | `BQ-VocaPlay-Setup-4.12.0.exe` *(trong Release v4.12.0)* | Bộ cài đặt NSIS x64 tự động tạo shortcut Desktop & Start Menu. |
 | **💻 Windows (Portable)** | `BQ-VocaPlay-Portable-4.12.0.exe` *(trong Release v4.12.0)* | Chạy ngay không cần cài đặt. |
 | **🌐 Web (Offline/Online)** | `BQ-VocaPlay-Web-4.12.0.zip` *(trong Release v4.12.0)* | Mở `index.html` trực tiếp hoặc chạy trên GitHub Pages / host tĩnh (mã nguồn sẵn trong thư mục `docs/`). |
@@ -18,6 +18,13 @@ Truy cập trang **[GitHub Releases](https://github.com/khtntn01/BQ-VOCAPLAY/rel
 > **Mẹo dùng Web trực tuyến:** Trong mục **Settings → Pages** của repo, chọn branch `main` và thư mục `/docs` để kích hoạt địa chỉ Web chính thức tại `https://khtntn01.github.io/BQ-VOCAPLAY/`.
 
 ---
+
+## ✨ Cải tiến trong phiên bản v4.25.0 (Android)
+
+- **🎯 Chọn riêng Từ vựng & Mẫu câu để tập trung học trên màn hình khóa:**
+  - Trong **Cài đặt → Ảnh nền màn hình khóa**, thêm chế độ **`🎲 Ngẫu nhiên tất cả`** và **`🎯 Chỉ mục đã chọn`**.
+  - Hai nút **`📚 Chọn từ`** và **`💬 Chọn câu`** mở danh sách có ô tìm kiếm, lọc theo chủ đề / ⭐ yêu thích, nút chọn nhanh đang lọc hoặc bỏ chọn hết.
+  - Khi lưu, ảnh nền màn hình khóa (và âm thanh đọc khi sáng màn hình nếu đang bật) tự **xoay vòng lần lượt** đúng những từ vựng và mẫu câu bạn đã chọn; có chip gỡ nhanh từng mục và khung xem trước trực tiếp mục đầu tiên.
 
 ## ✨ Cải tiến trong phiên bản v4.24.0 (Android & Web)
 

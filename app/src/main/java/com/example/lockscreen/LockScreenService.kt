@@ -70,6 +70,11 @@ object LockScreenPrefs {
     const val KEY_SOUND_ENABLED = "lock_screen_sound_enabled"
     const val KEY_CURRENT_WORD_SPOKEN = "lock_screen_current_word_spoken"
     const val KEY_CURRENT_SENTENCE_SPOKEN = "lock_screen_current_sentence_spoken"
+    const val KEY_USE_SELECTED_ONLY = "lock_screen_use_selected_only"
+    const val KEY_SELECTED_WORDS_ITEMS_JSON = "lock_screen_selected_words_items_json"
+    const val KEY_SELECTED_SENTENCES_ITEMS_JSON = "lock_screen_selected_sentences_items_json"
+    const val KEY_SELECTED_WORD_INDEX = "lock_screen_selected_word_index"
+    const val KEY_SELECTED_SENTENCE_INDEX = "lock_screen_selected_sentence_index"
     const val KEY_LAST_EVENT_LOG = "lock_screen_last_event_log"
     const val KEY_LAST_PREVIEW_SUMMARY = "lock_screen_last_preview_summary"
 
@@ -113,6 +118,136 @@ object LockScreenPrefs {
         val w = p.getString(KEY_CURRENT_WORD_SPOKEN, "").orEmpty().trim()
         val s = p.getString(KEY_CURRENT_SENTENCE_SPOKEN, "").orEmpty().trim()
         return Pair(w, s)
+    }
+
+    fun isUseSelectedOnly(context: Context): Boolean {
+        return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getBoolean(KEY_USE_SELECTED_ONLY, false)
+    }
+
+    fun setUseSelectedOnly(context: Context, enabled: Boolean) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_USE_SELECTED_ONLY, enabled)
+            .apply()
+    }
+
+    fun saveSelectedWords(context: Context, items: List<LockScreenWordItem>) {
+        val arr = JSONArray()
+        items.distinctBy { it.word.trim().lowercase() }.forEach { w ->
+            if (w.word.isNotBlank() && w.meaning.isNotBlank()) {
+                arr.put(
+                    org.json.JSONObject().apply {
+                        put("word", w.word.trim())
+                        put("pronunciation", w.pronunciation)
+                        put("meaning", w.meaning)
+                        put("partOfSpeech", w.partOfSpeech)
+                        put("example", w.example)
+                        put("translation", w.translation)
+                        put("topic", w.topic)
+                        put("level", w.level)
+                        put("learnedStatus", w.learnedStatus)
+                        put("isFavorite", w.isFavorite)
+                    }
+                )
+            }
+        }
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_SELECTED_WORDS_ITEMS_JSON, arr.toString())
+            .putInt(KEY_SELECTED_WORD_INDEX, 0)
+            .apply()
+    }
+
+    fun loadSelectedWords(context: Context): List<LockScreenWordItem> {
+        val list = mutableListOf<LockScreenWordItem>()
+        try {
+            val raw = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .getString(KEY_SELECTED_WORDS_ITEMS_JSON, null)
+            if (!raw.isNullOrBlank()) {
+                val arr = JSONArray(raw)
+                for (i in 0 until arr.length()) {
+                    val obj = arr.getJSONObject(i)
+                    val w = obj.optString("word")
+                    val m = obj.optString("meaning")
+                    if (w.isNotBlank() && m.isNotBlank()) {
+                        list.add(
+                            LockScreenWordItem(
+                                word = w,
+                                pronunciation = obj.optString("pronunciation"),
+                                meaning = m,
+                                partOfSpeech = obj.optString("partOfSpeech"),
+                                example = obj.optString("example"),
+                                translation = obj.optString("translation"),
+                                topic = obj.optString("topic"),
+                                level = obj.optString("level"),
+                                learnedStatus = obj.optString("learnedStatus", "NEW"),
+                                isFavorite = obj.optBoolean("isFavorite", false)
+                            )
+                        )
+                    }
+                }
+            }
+        } catch (_: Exception) {}
+        return list
+    }
+
+    fun saveSelectedSentences(context: Context, items: List<LockScreenSentenceItem>) {
+        val arr = JSONArray()
+        items.distinctBy { it.structure.trim().lowercase() }.forEach { s ->
+            if (s.structure.isNotBlank() && s.meaning.isNotBlank()) {
+                arr.put(
+                    org.json.JSONObject().apply {
+                        put("structure", s.structure.trim())
+                        put("spokenText", s.spokenText.ifBlank { s.structure })
+                        put("pronunciation", s.pronunciation)
+                        put("meaning", s.meaning)
+                        put("example", s.example)
+                        put("exampleTranslation", s.exampleTranslation)
+                        put("topic", s.topic)
+                        put("level", s.level)
+                        put("isFavorite", s.isFavorite)
+                    }
+                )
+            }
+        }
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_SELECTED_SENTENCES_ITEMS_JSON, arr.toString())
+            .putInt(KEY_SELECTED_SENTENCE_INDEX, 0)
+            .apply()
+    }
+
+    fun loadSelectedSentences(context: Context): List<LockScreenSentenceItem> {
+        val list = mutableListOf<LockScreenSentenceItem>()
+        try {
+            val raw = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .getString(KEY_SELECTED_SENTENCES_ITEMS_JSON, null)
+            if (!raw.isNullOrBlank()) {
+                val arr = JSONArray(raw)
+                for (i in 0 until arr.length()) {
+                    val obj = arr.getJSONObject(i)
+                    val s = obj.optString("structure")
+                    val m = obj.optString("meaning")
+                    if (s.isNotBlank() && m.isNotBlank()) {
+                        list.add(
+                            LockScreenSentenceItem(
+                                structure = s,
+                                spokenText = obj.optString("spokenText", s),
+                                pronunciation = obj.optString("pronunciation"),
+                                meaning = m,
+                                example = obj.optString("example"),
+                                exampleTranslation = obj.optString("exampleTranslation"),
+                                topic = obj.optString("topic"),
+                                level = obj.optString("level"),
+                                isFavorite = obj.optBoolean("isFavorite", false)
+                            )
+                        )
+                    }
+                }
+            }
+        } catch (_: Exception) {}
+        return list
     }
 
     fun writeLog(context: Context, message: String) {
@@ -298,8 +433,31 @@ object LockScreenPrefs {
     fun pickRandomPair(context: Context): Pair<LockScreenWordItem?, LockScreenSentenceItem?> {
         val wantWord = showWord(context)
         val wantSent = showSentence(context)
-        val word = if (wantWord) loadAllWords(context).randomOrNull() else null
-        val sent = if (wantSent) loadAllSentences(context).randomOrNull() else null
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val useSelected = isUseSelectedOnly(context)
+
+        val word = if (wantWord) {
+            val selectedWords = if (useSelected) loadSelectedWords(context) else emptyList()
+            if (selectedWords.isNotEmpty()) {
+                val idx = prefs.getInt(KEY_SELECTED_WORD_INDEX, 0).let { kotlin.math.abs(it) % selectedWords.size }
+                prefs.edit().putInt(KEY_SELECTED_WORD_INDEX, (idx + 1) % selectedWords.size).apply()
+                selectedWords[idx]
+            } else {
+                loadAllWords(context).randomOrNull()
+            }
+        } else null
+
+        val sent = if (wantSent) {
+            val selectedSents = if (useSelected) loadSelectedSentences(context) else emptyList()
+            if (selectedSents.isNotEmpty()) {
+                val idx = prefs.getInt(KEY_SELECTED_SENTENCE_INDEX, 0).let { kotlin.math.abs(it) % selectedSents.size }
+                prefs.edit().putInt(KEY_SELECTED_SENTENCE_INDEX, (idx + 1) % selectedSents.size).apply()
+                selectedSents[idx]
+            } else {
+                loadAllSentences(context).randomOrNull()
+            }
+        } else null
+
         return Pair(word, sent)
     }
 
