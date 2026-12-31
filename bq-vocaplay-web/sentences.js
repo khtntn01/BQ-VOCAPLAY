@@ -38,11 +38,9 @@ window.BQ_INITIAL_SENTENCE_PATTERNS = [
 
 const SentenceFileHelper = {
   headerColumns: [
-    "Cấu trúc câu",
+    "Tiếng Anh",
     "Phiên âm",
     "Nghĩa tiếng Việt",
-    "Ví dụ tiếng Anh",
-    "Dịch ví dụ",
     "Chủ đề",
     "Trình độ"
   ],
@@ -64,7 +62,7 @@ const SentenceFileHelper = {
   buildTxtString(items) {
     const lines = [this.headerColumns.join(" | ")];
     for (const s of items) {
-      const cols = [s.structure, s.pronunciation || "", s.meaning, s.example || "", s.exampleTranslation || "", s.topic || "Giao tiếp hàng ngày", s.level || "A2"];
+      const cols = [s.structure, s.pronunciation || "", s.meaning, s.topic || "Giao tiếp hàng ngày", s.level || "A2"];
       lines.push(cols.map(v => String(v || "").replace(/[\r\n|]+/g, " ").trim()).join(" | "));
     }
     return lines.join("\n");
@@ -85,7 +83,7 @@ const SentenceFileHelper = {
     let doc = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>
 <w:p><w:r><w:rPr><w:b/><w:sz w:val="28"/></w:rPr><w:t>${esc(title)}</w:t></w:r></w:p>
-<w:p><w:r><w:t>Bạn có thể chỉnh sửa bảng 7 cột bên dưới (Cấu trúc câu, Phiên âm, Nghĩa tiếng Việt, Ví dụ tiếng Anh, Dịch ví dụ, Chủ đề, Trình độ) hoặc thêm dòng mới rồi tải lên BQ VocaPlay.</w:t></w:r></w:p>
+<w:p><w:r><w:t>Bạn có thể chỉnh sửa bảng 5 cột bên dưới (Tiếng Anh, Phiên âm, Nghĩa tiếng Việt, Chủ đề, Trình độ) hoặc thêm dòng mới rồi tải lên BQ VocaPlay.</w:t></w:r></w:p>
 <w:tbl><w:tblPr><w:tblBorders>
 <w:top w:val="single" w:sz="4" w:space="0" w:color="1565C0"/>
 <w:left w:val="single" w:sz="4" w:space="0" w:color="1565C0"/>
@@ -99,7 +97,7 @@ const SentenceFileHelper = {
     });
     doc += `</w:tr>`;
     items.forEach(s => {
-      const cells = [s.structure, s.pronunciation || "", s.meaning, s.example || "", s.exampleTranslation || "", s.topic || "", s.level || ""];
+      const cells = [s.structure, s.pronunciation || "", s.meaning, s.topic || "", s.level || ""];
       doc += `<w:tr>`;
       cells.forEach(c => { doc += `<w:tc><w:p><w:r><w:t>${esc(c)}</w:t></w:r></w:p></w:tc>`; });
       doc += `</w:tr>`;
@@ -133,7 +131,7 @@ const SentenceFileHelper = {
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
   <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>
 </Relationships>`;
-    const colLetters = ["A", "B", "C", "D", "E", "F", "G"];
+    const colLetters = ["A", "B", "C", "D", "E"];
     let sheet = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="1">`;
     this.headerColumns.forEach((col, i) => {
@@ -142,7 +140,7 @@ const SentenceFileHelper = {
     sheet += `</row>`;
     items.forEach((s, rIdx) => {
       const rowNum = rIdx + 2;
-      const cells = [s.structure, s.pronunciation || "", s.meaning, s.example || "", s.exampleTranslation || "", s.topic || "", s.level || ""];
+      const cells = [s.structure, s.pronunciation || "", s.meaning, s.topic || "", s.level || ""];
       sheet += `<row r="${rowNum}">`;
       cells.forEach((val, cIdx) => {
         sheet += `<c r="${colLetters[cIdx]}${rowNum}" t="inlineStr"><is><t>${esc(val)}</t></is></c>`;
@@ -190,7 +188,14 @@ const SentenceFileHelper = {
       VocabFileHelper.triggerDownload(`BQ_VocaPlay_MauCau_${stamp}.xlsx`, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", bytes);
       App.toast(`✅ Đã xuất ${items.length} mẫu câu ra file Excel (.xlsx)!`);
     } else if (format === "json") {
-      VocabFileHelper.triggerDownload(`BQ_VocaPlay_MauCau_${stamp}.json`, "application/json;charset=utf-8", JSON.stringify(items, null, 2));
+      const cleanItems = items.map(s => ({
+        structure: s.structure,
+        pronunciation: s.pronunciation || "",
+        meaning: s.meaning,
+        topic: s.topic || "Giao tiếp hàng ngày",
+        level: s.level || "A2"
+      }));
+      VocabFileHelper.triggerDownload(`BQ_VocaPlay_MauCau_${stamp}.json`, "application/json;charset=utf-8", JSON.stringify(cleanItems, null, 2));
       App.toast(`✅ Đã xuất ${items.length} mẫu câu ra file JSON (.json)!`);
     } else {
       const txt = this.buildTxtString(items);
@@ -211,42 +216,75 @@ const SentenceFileHelper = {
   parseRowsToSentencePatterns(rows) {
     const imported = [];
     let errors = 0;
-    const headerSet = new Set(["structure", "pattern", "sentence", "cấu trúc câu", "cau truc cau", "cấu trúc", "mẫu câu", "mau cau", "stt"]);
+    const headerSet = new Set([
+      "tiếng anh", "tieng anh", "english",
+      "structure", "pattern", "sentence", "cấu trúc câu", "cau truc cau",
+      "cấu trúc", "mẫu câu", "mau cau", "stt"
+    ]);
+    const isIpaOrBlank = (text) => {
+      const s = String(text || "").trim();
+      return !s || s.startsWith("/") || s.startsWith("[") ||
+        s.includes("/") || s.includes("ˈ") || s.includes("ˌ") || s.includes("ə");
+    };
 
     for (const rawCols of rows) {
       if (!Array.isArray(rawCols)) continue;
       const cols = rawCols.map(c => String(c || "").trim().replace(/^\uFEFF/, ""));
-      if (cols.length === 0 || cols.every(c => !c)) continue;
-      const first = cols[0].toLowerCase();
-      if (headerSet.has(first) || first.startsWith("cấu trúc câu") || first.startsWith("mẫu câu")) continue;
+      // Strip leading/trailing empty cells produced by outer '|' pipes (e.g. Markdown tables)
+      let start = 0;
+      let end = cols.length;
+      while (start < end && !cols[start]) start++;
+      while (end > start && !cols[end - 1]) end--;
+      const cleaned = cols.slice(start, end);
+      if (cleaned.length === 0) continue;
+      if (cleaned.every(c => /^[:\-=\s]+$/.test(c))) continue;
 
-      const adjusted = (/^\d+$/.test(first) && cols.length >= 4) ? cols.slice(1) : cols;
+      const first = cleaned[0].toLowerCase();
+      if (headerSet.has(first) ||
+        first.startsWith("tiếng anh") ||
+        first.startsWith("tieng anh") ||
+        first.startsWith("english") ||
+        first.startsWith("cấu trúc câu") ||
+        first.startsWith("mẫu câu")) continue;
+
+      const adjusted = (/^\d+$/.test(first) && cleaned.length >= 6) ? cleaned.slice(1) : cleaned;
       const structure = (adjusted[0] || "").trim();
       if (!structure) { errors++; continue; }
 
       let pronunciation = "", meaning = "", example = "", exampleTranslation = "", topic = "Mẫu câu nhập", level = "A2";
       if (adjusted.length >= 7) {
+        // Legacy 7-column compatibility
         pronunciation = adjusted[1];
         meaning = adjusted[2];
         example = adjusted[3];
         exampleTranslation = adjusted[4];
         topic = adjusted[5] || "Mẫu câu nhập";
         level = adjusted[6] || "A2";
-      } else if (adjusted.length >= 3) {
+      } else if (adjusted.length >= 5) {
+        // Standard 5-column format: Tiếng Anh | Phiên âm | Nghĩa tiếng Việt | Chủ đề | Trình độ
+        pronunciation = adjusted[1];
+        meaning = adjusted[2];
+        topic = adjusted[3] || "Mẫu câu nhập";
+        level = adjusted[4] || "A2";
+      } else if (adjusted.length === 4) {
         const col1 = adjusted[1];
-        if (col1.startsWith("/") || col1.includes("/")) {
+        if (isIpaOrBlank(col1)) {
           pronunciation = col1;
           meaning = adjusted[2];
-          example = adjusted[3] || "";
-          exampleTranslation = adjusted[4] || "";
-          topic = adjusted[5] || "Mẫu câu nhập";
-          level = adjusted[6] || "A2";
+          topic = adjusted[3] || "Mẫu câu nhập";
         } else {
           meaning = col1;
-          example = adjusted[2];
-          exampleTranslation = adjusted[3] || "";
-          topic = adjusted[4] || "Mẫu câu nhập";
-          level = adjusted[5] || "A2";
+          topic = adjusted[2] || "Mẫu câu nhập";
+          level = adjusted[3] || "A2";
+        }
+      } else if (adjusted.length === 3) {
+        const col1 = adjusted[1];
+        if (isIpaOrBlank(col1)) {
+          pronunciation = col1;
+          meaning = adjusted[2];
+        } else {
+          meaning = col1;
+          topic = adjusted[2] || "Mẫu câu nhập";
         }
       } else if (adjusted.length === 2) {
         meaning = adjusted[1];
@@ -645,11 +683,11 @@ Object.assign(App, {
           </div>
           <div class="modal-body">
             <p style="font-size:12.5px;color:var(--on-surface-variant);margin-bottom:8px;">
-              Mỗi dòng 1 mẫu câu (7 cột ngăn cách bằng <code>|</code> hoặc <code>,</code>):<br/>
-              <code>Cấu trúc câu | /Phiên âm/ | Nghĩa tiếng Việt | Ví dụ tiếng Anh | Dịch ví dụ | Chủ đề | Trình độ</code>
+              Mỗi dòng 1 mẫu câu (5 cột ngăn cách bằng <code>|</code> hoặc <code>,</code>):<br/>
+              <code>Tiếng Anh | Phiên âm | Nghĩa tiếng Việt | Chủ đề | Trình độ</code>
             </p>
             <textarea id="paste-sentences-textarea" class="textarea" style="min-height:150px;"
-              placeholder="How have you been? | /haʊ hæv juː biːn/ | Dạo này bạn thế nào rồi? | Hi Minh! How have you been? | Chào Minh! Dạo này bạn thế nào? | Giao tiếp hàng ngày | A1"></textarea>
+              placeholder="How have you been? | /haʊ hæv juː biːn/ | Dạo này bạn thế nào rồi? | Giao tiếp hàng ngày | A1"></textarea>
           </div>
           <div class="modal-footer">
             <button class="btn btn-tonal" onclick="App.closeModal()">Hủy</button>
@@ -821,7 +859,7 @@ Object.assign(App, {
       <div class="card" style="border:1.5px solid rgba(124,58,237,0.3);">
         <h3 style="font-size:16px;font-weight:900;color:var(--primary);margin-bottom:6px;">💬 Nhập / Xuất Mẫu Câu Tiếng Anh (Word, Excel, TXT)</h3>
         <p style="font-size:12.5px;color:var(--on-surface-variant);margin-bottom:12px;">
-          7 cột: <strong>Cấu trúc câu | Phiên âm | Nghĩa tiếng Việt | Ví dụ tiếng Anh | Dịch ví dụ | Chủ đề | Trình độ</strong>. Không xóa mẫu câu cũ, tự động cập nhật khi trùng cấu trúc câu!
+          5 cột: <strong>Tiếng Anh | Phiên âm | Nghĩa tiếng Việt | Chủ đề | Trình độ</strong>. Không xóa mẫu câu cũ, tự động cập nhật khi trùng câu tiếng Anh!
         </p>
 
         <div style="padding:10px 12px;border-radius:12px;background:var(--surface-variant);margin-bottom:12px;">

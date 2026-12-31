@@ -1106,7 +1106,7 @@ fun SentenceImportExportSection(wordViewModel: WordViewModel) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text("Nhập & Xuất Mẫu câu tiếng Anh", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "7 cột: Cấu trúc câu | Phiên âm | Nghĩa tiếng Việt | Ví dụ | Dịch ví dụ | Chủ đề | Trình độ",
+                        "5 cột: Tiếng Anh | Phiên âm | Nghĩa tiếng Việt | Chủ đề | Trình độ",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1187,7 +1187,7 @@ fun SentenceImportExportSection(wordViewModel: WordViewModel) {
                 value = textInput,
                 onValueChange = { textInput = it },
                 label = { Text("Hoặc dán trực tiếp danh sách mẫu câu") },
-                placeholder = { Text("How have you been? | /haʊ hæv juː biːn/ | Dạo này bạn thế nào? | ... | ... | Giao tiếp hàng ngày | A1") },
+                placeholder = { Text("How have you been? | /haʊ hæv juː biːn/ | Dạo này bạn thế nào? | Giao tiếp hàng ngày | A1") },
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(110.dp),

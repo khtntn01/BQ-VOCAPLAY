@@ -26,11 +26,9 @@ object SentenceFileHelper {
     const val FORMAT_EXCEL = "xlsx"
 
     val headerColumns = listOf(
-        "Cấu trúc câu",
+        "Tiếng Anh",
         "Phiên âm",
         "Nghĩa tiếng Việt",
-        "Ví dụ tiếng Anh",
-        "Dịch ví dụ",
         "Chủ đề",
         "Trình độ"
     )
@@ -101,8 +99,6 @@ object SentenceFileHelper {
                     s.structure,
                     s.pronunciation,
                     s.meaning,
-                    s.example,
-                    s.exampleTranslation,
                     s.topic,
                     s.level
                 ).joinToString(" | ") { it.replace(Regex("[\r\n|]+"), " ").trim() }
@@ -142,7 +138,7 @@ object SentenceFileHelper {
             docSb.append("""<?xml version="1.0" encoding="UTF-8" standalone="yes"?>""")
             docSb.append("""<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>""")
             docSb.append("""<w:p><w:r><w:rPr><w:b/><w:sz w:val="28"/></w:rPr><w:t>${escapeXml(title)}</w:t></w:r></w:p>""")
-            docSb.append("""<w:p><w:r><w:t>Bạn có thể chỉnh sửa trực tiếp bảng mẫu câu dưới đây (7 cột: Cấu trúc câu, Phiên âm, Nghĩa tiếng Việt, Ví dụ tiếng Anh, Dịch ví dụ, Chủ đề, Trình độ) hoặc thêm dòng mới rồi tải lên BQ VocaPlay.</w:t></w:r></w:p>""")
+            docSb.append("""<w:p><w:r><w:t>Bạn có thể chỉnh sửa trực tiếp bảng mẫu câu dưới đây (5 cột: Tiếng Anh, Phiên âm, Nghĩa tiếng Việt, Chủ đề, Trình độ) hoặc thêm dòng mới rồi tải lên BQ VocaPlay.</w:t></w:r></w:p>""")
             docSb.append("""<w:tbl><w:tblPr><w:tblBorders>""")
             docSb.append("""<w:top w:val="single" w:sz="4" w:space="0" w:color="1565C0"/>""")
             docSb.append("""<w:left w:val="single" w:sz="4" w:space="0" w:color="1565C0"/>""")
@@ -163,8 +159,6 @@ object SentenceFileHelper {
                     s.structure,
                     s.pronunciation,
                     s.meaning,
-                    s.example,
-                    s.exampleTranslation,
                     s.topic,
                     s.level
                 )
@@ -230,7 +224,7 @@ object SentenceFileHelper {
             val sheetSb = StringBuilder()
             sheetSb.append("""<?xml version="1.0" encoding="UTF-8" standalone="yes"?>""")
             sheetSb.append("""<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>""")
-            val colLetters = arrayOf("A", "B", "C", "D", "E", "F", "G")
+            val colLetters = arrayOf("A", "B", "C", "D", "E")
 
             sheetSb.append("""<row r="1">""")
             for ((colIdx, colTitle) in headerColumns.withIndex()) {
@@ -244,8 +238,6 @@ object SentenceFileHelper {
                     s.structure,
                     s.pronunciation,
                     s.meaning,
-                    s.example,
-                    s.exampleTranslation,
                     s.topic,
                     s.level
                 )
@@ -267,24 +259,39 @@ object SentenceFileHelper {
         val result = mutableListOf<SentencePattern>()
         var errors = 0
         val headerKeywords = setOf(
+            "tiếng anh", "tieng anh", "english",
             "structure", "pattern", "sentence", "cấu trúc câu", "cau truc cau",
             "cấu trúc", "mẫu câu", "mau cau", "stt"
         )
 
+        fun isIpaOrBlank(text: String): Boolean {
+            val s = text.trim()
+            return s.isEmpty() || s.startsWith("/") || s.startsWith("[") ||
+                s.contains("/") || s.contains("ˈ") || s.contains("ˌ") || s.contains("ə")
+        }
+
         for (rawCols in rows) {
             val cols = rawCols.map { it.trim().removePrefix("\uFEFF") }
-            if (cols.isEmpty() || cols.all { it.isBlank() }) continue
+            val cleaned = cols.dropWhile { it.isBlank() }.dropLastWhile { it.isBlank() }
+            if (cleaned.isEmpty()) continue
+            if (cleaned.all { it.matches(Regex("^[:\\-=\\s]+$")) }) continue
 
-            val first = cols[0].lowercase()
-            if (first in headerKeywords || first.startsWith("cấu trúc câu") || first.startsWith("mẫu câu")) {
+            val first = cleaned[0].lowercase()
+            if (first in headerKeywords ||
+                first.startsWith("tiếng anh") ||
+                first.startsWith("tieng anh") ||
+                first.startsWith("english") ||
+                first.startsWith("cấu trúc câu") ||
+                first.startsWith("mẫu câu")
+            ) {
                 continue
             }
 
-            // Skip if first column is just a serial number and we have enough remaining columns
-            val adjusted = if (first.matches(Regex("^\\d+$")) && cols.size >= 4) {
-                cols.drop(1)
+            // Skip leading serial number column if present (e.g. STT | Tiếng Anh | Phiên âm | Nghĩa | Chủ đề | Trình độ)
+            val adjusted = if (first.matches(Regex("^\\d+$")) && cleaned.size >= 6) {
+                cleaned.drop(1)
             } else {
-                cols
+                cleaned
             }
 
             val structure = adjusted.getOrNull(0).orEmpty().trim()
@@ -302,6 +309,7 @@ object SentenceFileHelper {
 
             when {
                 adjusted.size >= 7 -> {
+                    // Legacy 7-column compatibility: Cấu trúc | Phiên âm | Nghĩa | Ví dụ | Dịch ví dụ | Chủ đề | Trình độ
                     pronunciation = adjusted[1]
                     meaning = adjusted[2]
                     example = adjusted[3]
@@ -309,23 +317,33 @@ object SentenceFileHelper {
                     topic = adjusted[5].ifBlank { "Mẫu câu nhập" }
                     level = adjusted[6].ifBlank { "A2" }
                 }
-                adjusted.size >= 3 -> {
+                adjusted.size >= 5 -> {
+                    // Standard 5-column format: Tiếng Anh | Phiên âm | Nghĩa tiếng Việt | Chủ đề | Trình độ
+                    pronunciation = adjusted[1]
+                    meaning = adjusted[2]
+                    topic = adjusted[3].ifBlank { "Mẫu câu nhập" }
+                    level = adjusted[4].ifBlank { "A2" }
+                }
+                adjusted.size == 4 -> {
                     val col1 = adjusted[1]
-                    val col2 = adjusted[2]
-                    val looksLikeIpa = col1.startsWith("/") || col1.contains("/")
-                    if (looksLikeIpa) {
+                    if (isIpaOrBlank(col1)) {
                         pronunciation = col1
-                        meaning = col2
-                        example = adjusted.getOrNull(3).orEmpty()
-                        exampleTranslation = adjusted.getOrNull(4).orEmpty()
-                        topic = adjusted.getOrNull(5).orEmpty().ifBlank { "Mẫu câu nhập" }
-                        level = adjusted.getOrNull(6).orEmpty().ifBlank { "A2" }
+                        meaning = adjusted[2]
+                        topic = adjusted[3].ifBlank { "Mẫu câu nhập" }
                     } else {
                         meaning = col1
-                        example = col2
-                        exampleTranslation = adjusted.getOrNull(3).orEmpty()
-                        topic = adjusted.getOrNull(4).orEmpty().ifBlank { "Mẫu câu nhập" }
-                        level = adjusted.getOrNull(5).orEmpty().ifBlank { "A2" }
+                        topic = adjusted[2].ifBlank { "Mẫu câu nhập" }
+                        level = adjusted[3].ifBlank { "A2" }
+                    }
+                }
+                adjusted.size == 3 -> {
+                    val col1 = adjusted[1]
+                    if (isIpaOrBlank(col1)) {
+                        pronunciation = col1
+                        meaning = adjusted[2]
+                    } else {
+                        meaning = col1
+                        topic = adjusted[2].ifBlank { "Mẫu câu nhập" }
                     }
                 }
                 adjusted.size == 2 -> {

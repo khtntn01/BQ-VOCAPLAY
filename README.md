@@ -1,16 +1,16 @@
-# BQ VocaPlay v4.18.0 🚀
+# BQ VocaPlay v4.19.0 🚀
 
 Ứng dụng học **Từ vựng**, **Mẫu câu**, **Ngữ pháp**, **152 Động từ bất quy tắc**, **Trò chơi trí tuệ**, **Đấu trường 1vs1** (Internet / Wi-Fi Hotspot / Bluetooth / Bot AI) và **Giao tiếp AI (Gemini)** đa nền tảng (**Android**, **Windows**, **Web**).
 
 ---
 
-## 📥 Tải bản cập nhật mới nhất (v4.18.0)
+## 📥 Tải bản cập nhật mới nhất (v4.19.0)
 
 Truy cập trang **[GitHub Releases](https://github.com/khtntn01/BQ-VOCAPLAY/releases/latest)** để tải trực tiếp:
 
 | Nền tảng | File tải về | Ghi chú |
 | :--- | :--- | :--- |
-| **🤖 Android (v4.18.0)** | `BQ-VocaPlay-4.18.0.apk` | Bản APK `versionCode 9`, `versionName 4.18.0` — **Hiển thị trực tiếp trên Ảnh nền màn hình khóa (`FLAG_LOCK`) — KHÔNG pop-up, KHÔNG cần bấm mở!** |
+| **🤖 Android (v4.19.0)** | `BQ-VocaPlay-4.19.0.apk` | Bản APK `versionCode 10`, `versionName 4.19.0` — **Chuẩn hóa bảng mẫu câu tiếng Anh còn đúng 5 cột (`Tiếng Anh | Phiên âm | Nghĩa tiếng Việt | Chủ đề | Trình độ`).** |
 | **💻 Windows (Cài đặt)** | `BQ-VocaPlay-Setup-4.12.0.exe` *(trong Release v4.12.0)* | Bộ cài đặt NSIS x64 tự động tạo shortcut Desktop & Start Menu. |
 | **💻 Windows (Portable)** | `BQ-VocaPlay-Portable-4.12.0.exe` *(trong Release v4.12.0)* | Chạy ngay không cần cài đặt. |
 | **🌐 Web (Offline/Online)** | `BQ-VocaPlay-Web-4.12.0.zip` *(trong Release v4.12.0)* | Mở `index.html` trực tiếp hoặc chạy trên GitHub Pages / host tĩnh (mã nguồn sẵn trong thư mục `docs/`). |
@@ -18,6 +18,12 @@ Truy cập trang **[GitHub Releases](https://github.com/khtntn01/BQ-VOCAPLAY/rel
 > **Mẹo dùng Web trực tuyến:** Trong mục **Settings → Pages** của repo, chọn branch `main` và thư mục `/docs` để kích hoạt địa chỉ Web chính thức tại `https://khtntn01.github.io/BQ-VOCAPLAY/`.
 
 ---
+
+## ✨ Cải tiến trong phiên bản v4.19.0 (Android & Web)
+
+- **📋 Chuẩn hóa bảng cấu trúc mẫu câu tiếng Anh về đúng 5 cột:** `Tiếng Anh | Phiên âm | Nghĩa tiếng Việt | Chủ đề | Trình độ`.
+  - Áp dụng đồng bộ cho xuất/nhập **Word (`.docx`)**, **Excel (`.xlsx`)**, **TXT/CSV (`|`)**, **JSON** (Web), file mẫu tải về, khung dán nhanh văn bản và mô tả trong **Cài đặt**.
+  - Bộ đọc nhập thông minh hỗ trợ cả bảng dán có dấu `|` ở đầu/cuối (dạng Markdown), dòng phân cách `|---|---|`, và vẫn tương thích ngược khi nhập lại file 7 cột cũ.
 
 ## ✨ Cải tiến đột phá trong phiên bản v4.18.0 (Android)
 
@@ -72,7 +78,7 @@ Truy cập trang **[GitHub Releases](https://github.com/khtntn01/BQ-VOCAPLAY/rel
   - Âm thanh TTS đọc câu tiếng Anh: **`🔊 Đọc câu`**, **`🐢 Chậm 0.7x`**, **`▶️ Đọc ví dụ`**.
   - Tìm kiếm, lọc theo chủ đề / yêu thích / trình độ, thêm / sửa / xóa mẫu câu cá nhân.
 - **Xuất / Nhập Mẫu câu tiếng Anh trong `⚙️ Cài đặt`:**
-  - Hỗ trợ 7 cột: `Cấu trúc câu | Phiên âm | Nghĩa tiếng Việt | Ví dụ tiếng Anh | Dịch ví dụ | Chủ đề | Trình độ`.
+  - Hỗ trợ đúng 5 cột: `Tiếng Anh | Phiên âm | Nghĩa tiếng Việt | Chủ đề | Trình độ` (vẫn đọc tương thích ngược file 7 cột cũ).
   - Xuất/tải file mẫu và nhập hàng loạt từ **Word (`.docx`/`.doc`)**, **Excel (`.xlsx`/`.xls`)**, **TXT/CSV/TSV**, **JSON** (bản Web/Windows) hoặc dán văn bản trực tiếp. Không xóa dữ liệu cũ, tự động cập nhật khi trùng cấu trúc câu.
 - **Bật / Tắt hiển thị 1 Từ vựng / 1 Mẫu câu / Cả 2 trong `⚙️ Cài đặt`:**
   - Cho phép chọn **Chỉ Từ vựng**, **Chỉ Mẫu câu**, hoặc **Cả 2** (kèm công tắc tổng và công tắc riêng từng mục).
